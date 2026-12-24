@@ -20,3 +20,4 @@ Dizin `index.sh` ile üretilir.
 | [0014](0014-schedules-and-passes.md) | Saat kuralları ve süreli izin |
 | [0015](0015-profiles.md) | Profiller cihazdaki kişiye bağlanır |
 | [0016](0016-allowlist-and-check.md) | Yalnız izinliler kipi ve "site neden kapalı" |
+| [0017](0017-bypass-protection.md) | Şifreli DNS ve VPN önlemleri |

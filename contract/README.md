@@ -72,7 +72,9 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 - `passes` en çok 100: `sites` boşsa bütün siteler; `minutes` 1–1440. Motor yerine `from` ve `until` (UTC) yazar, süresi dolanı atar; yeni listede damgalı kayıt olduğu gibi geri yollanır.
 - `profiles` en çok 20: `link` bir kişide bir kez; `mode` yoksa cihazınki.
 
-`reason`: boş (kural yok) · `system` · `site` · `closed` · `allowlist` · `schedule` · `pass`. `rule` sitenin adı ya da kuralın kimliğidir.
+`protect`: `{"browsers":true,"vpn":false}` seçilmemişse geçerli olandır; verilirse iki alan da yazılır. `browsers` yalnız Windows'ta tarayıcı ilkelerini kapatır, `vpn` bilinen VPN ve vekil sitelerini. Şifreli DNS sunucuları Serbest dışında hep kapalıdır. Listeler: `data/protect.json`, karar: [ADR-0017](../docs/adr/0017-bypass-protection.md).
+
+`reason`: boş (kural yok) · `system` · `site` · `closed` · `allowlist` · `schedule` · `pass` · `dns` (şifreli DNS sunucusu) · `vpn`. `rule` sitenin adı ya da kuralın kimliğidir.
 
 ## Hata kodları
 
@@ -92,6 +94,13 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 
 `data/` motorların ortak listeleridir.
 
+## Olaylar
+
+| Olay | `data` |
+|---|---|
+| `netguard.changed` | `{}`; durum ya da liste değişti |
+| `netguard.alert` | `what`; yöneticilere bildirilir. `inactive`: motor çalışıyor ama kurallar uygulanamıyor. Bilinmeyen değer genel metinle gösterilir |
+
 ## `health.problem`
 
 | Değer | Anlamı |
@@ -100,5 +109,6 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 | `port` | DNS yanıtlayıcı açılamadı; kurallar uygulanmıyor |
 | `redirect` | Sistem sorguları motora yollamıyor; kurallar uygulanmıyor, internet açık |
 | `direct_dns` | Kurallar uygulanıyor, ama programların doğrudan DNS'i kapatılamadı |
+| `browsers` | Kurallar uygulanıyor, ama tarayıcı ilkeleri yazılamadı |
 
 Bilinmeyen değer "uygulanamıyor" diye gösterilir. "Serbest" kipinde `active` doğrudur: istenen bir şey yoktur.

@@ -118,4 +118,4 @@ class FakeApprover implements GuardApprover {
   Future<String?> sign(String nonce, {required String title, required String cancel}) async => signature;
 }
 
-const allFeatures = ['sites', 'log', 'allowlist', 'schedules', 'passes', 'profiles', 'person', 'check'];
+const allFeatures = ['sites', 'log', 'allowlist', 'schedules', 'passes', 'profiles', 'person', 'check', 'protect'];

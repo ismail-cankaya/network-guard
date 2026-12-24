@@ -27,6 +27,7 @@ const reasonTexts = {
   'allowlist': 'İzinli değil',
   'schedule': 'Saat kuralı',
   'pass': 'Süreli yasak',
+  'vpn': 'VPN ya da vekil sitesi',
 };
 
 String deliveryHint(GuardDelivery d, GuardHealth h) => switch (d) {
@@ -40,6 +41,7 @@ String problemText(String? problem) => switch (problem) {
   'port' => 'Kurallar uygulanamıyor: başka bir program bu cihazın DNS kapısını kullanıyor. İnternet açık.',
   'redirect' => 'Kurallar uygulanamıyor: sistem site sorgularını Güvenlik ağına yollamıyor. İnternet açık.',
   'direct_dns' => 'Kurallar uygulanıyor, ama bazı programlar başka bir DNS sunucusuyla kuralları aşabilir.',
+  'browsers' => 'Kurallar uygulanıyor, ama tarayıcıların kendi DNS’i kapatılamadı; tarayıcı kuralları aşabilir.',
   _ => 'Kurallar uygulanamıyor. İnternet açık.',
 };
 

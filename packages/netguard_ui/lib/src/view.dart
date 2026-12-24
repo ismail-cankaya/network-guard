@@ -9,6 +9,7 @@ import 'managers.dart';
 import 'model.dart';
 import 'passes.dart';
 import 'profiles.dart';
+import 'protect.dart';
 import 'schedules.dart';
 import 'log.dart';
 import 'sites.dart';
@@ -245,6 +246,7 @@ class _GuardViewState extends State<GuardView> {
       SitesView(controller: c, onRun: _run),
       if (s.features.contains('schedules')) SchedulesGroup(controller: c, onRun: _run),
       if (s.features.contains('profiles')) ProfilesGroup(controller: c, onRun: _run),
+      if (s.features.contains('protect')) ProtectGroup(controller: c, onRun: _run),
       Group(
         children: [
           if (s.features.contains('check'))

@@ -30,6 +30,7 @@ const (
 	ProblemPort     = "port"       // yanıtlayıcının kapısı açılamadı
 	ProblemRedirect = "redirect"   // Windows sorguları bize yollamıyor; kurallar uygulanmıyor
 	ProblemFilter   = "direct_dns" // kurallar uygulanıyor, ama doğrudan DNS kapatılamadı
+	ProblemBrowsers = "browsers"   // kurallar uygulanıyor, ama tarayıcı ilkeleri yazılamadı
 )
 
 // Redirect, sistemin DNS sorgularını yanıtlayıcıya çeviren bir yoldur. Clear, Apply hiç
@@ -55,8 +56,11 @@ type Options struct {
 	Changes <-chan struct{}
 	// Engaged: uygulanacak bir şey var (kip "Serbest" değil).
 	Engaged func() bool
-	Health  func(core.Health)
-	Log     *slog.Logger
+	// Browsers tarayıcıların şifreli DNS'ini kapatır; WantBrowsers istenip istenmediğidir.
+	Browsers     Redirect
+	WantBrowsers func() bool
+	Health       func(core.Health)
+	Log          *slog.Logger
 }
 
 // Enforcer yönlendirmenin sahibidir.
@@ -107,6 +111,7 @@ func (x *Enforcer) Seen(name string) bool {
 // Run ctx bitene kadar uygular; dönerken her şeyi geri alır.
 func (x *Enforcer) Run(ctx context.Context) {
 	Restore(x.o.Redirects, x.o.Log) // önceki çalışma yarıda kalmış olabilir
+	defer x.clearBrowsers()
 	defer x.release()
 	t := time.NewTicker(checkEvery)
 	defer t.Stop()
@@ -145,6 +150,7 @@ func (x *Enforcer) step(ctx context.Context) {
 	}
 	if !x.o.Engaged() {
 		x.release()
+		x.clearBrowsers()
 		x.o.Health(core.Health{Active: true}) // istenen bir şey yok: durum istenenle aynı
 		return
 	}
@@ -180,7 +186,23 @@ func (x *Enforcer) step(ctx context.Context) {
 			x.filter = f
 		}
 	}
+	if x.o.WantBrowsers() {
+		if err := x.o.Browsers.Apply(); err != nil {
+			x.o.Log.Error("tarayıcı ilkeleri yazılamadı", "err", err)
+			if h.Problem == "" {
+				h.Problem = ProblemBrowsers
+			}
+		}
+	} else {
+		x.clearBrowsers()
+	}
 	x.o.Health(h)
+}
+
+func (x *Enforcer) clearBrowsers() {
+	if err := x.o.Browsers.Clear(); err != nil {
+		x.o.Log.Error("tarayıcı ilkeleri geri alınamadı", "err", err)
+	}
 }
 
 // redirect çalışan bir yönlendirme bırakır. Ağ yokken Windows hiç sormaz: sınanmadan beklenir.

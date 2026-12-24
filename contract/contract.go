@@ -51,6 +51,9 @@ const (
 	EventAlert   = "netguard.alert"
 )
 
+// AlertInactive (EventAlert, "what"): hizmet çalışıyor ama kurallar uygulanamıyor.
+const AlertInactive = "inactive"
+
 // Hata kodları.
 const (
 	CodeInvalid   = "invalid"         // istek ya da liste kurallara uymuyor

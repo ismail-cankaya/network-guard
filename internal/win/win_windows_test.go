@@ -146,3 +146,60 @@ func TestNetwork(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestPolicies(t *testing.T) {
+	needSandbox(t)
+	const root = `SOFTWARE\NetguardTest\`
+	defer func() {
+		for _, k := range []string{`Google\Chrome`, `Microsoft\Edge`, `Google`, `Microsoft`, `BraveSoftware`, `Mozilla\Firefox`, `Mozilla`, ``} {
+			_ = registry.DeleteKey(registry.LOCAL_MACHINE, root+k)
+		}
+	}()
+	set := func(key string) registry.Key {
+		k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, root+key, registry.ALL_ACCESS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	chrome, edge := set(`Google\Chrome`), set(`Microsoft\Edge`)
+	defer chrome.Close()
+	defer edge.Close()
+	_ = chrome.SetStringValue("DnsOverHttpsMode", "automatic") // bizden önce ayarlanmış
+	_ = edge.SetStringValue("DnsOverHttpsMode", "off")         // zaten istenen değer
+	dir := t.TempDir()
+	open := func() *Policies { p := NewPolicies(dir); p.root = root; return p }
+	for range 2 {
+		if err := open().Apply(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, b := range browserPolicies {
+		if v, err := open().read(b); err != nil || !b.ours(v) {
+			t.Errorf("%s yazılmadı: %+v %v", b.id(), v, err)
+		}
+	}
+	_ = edge.SetDWordValue("BuiltInDnsClientEnabled", 1) // sonradan başkası değiştirdi
+	if err := open().Clear(); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, _ := chrome.GetStringValue("DnsOverHttpsMode"); s != "automatic" {
+		t.Errorf("eski değer geri konmadı: %q", s)
+	}
+	if _, _, err := chrome.GetIntegerValue("BuiltInDnsClientEnabled"); err == nil {
+		t.Error("yazdığımız kaldı")
+	}
+	if s, _, _ := edge.GetStringValue("DnsOverHttpsMode"); s != "off" {
+		t.Error("başkasının değeri silindi")
+	}
+	if n, _, _ := edge.GetIntegerValue("BuiltInDnsClientEnabled"); n != 1 {
+		t.Error("sonradan değiştirilen değer ezildi")
+	}
+	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, root+`Mozilla\Firefox\DNSOverHTTPS`, registry.QUERY_VALUE); err == nil {
+		k.Close()
+		t.Error("boş anahtar kaldı")
+	}
+	if _, err := os.Stat(filepath.Join(dir, filePolicies)); !os.IsNotExist(err) {
+		t.Error("yedek kaldı")
+	}
+}

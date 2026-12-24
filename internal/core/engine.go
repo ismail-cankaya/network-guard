@@ -30,7 +30,7 @@ const (
 )
 
 // Features, motorun bildikleridir; ekran yalnız bunları gösterir.
-var Features = []string{"sites", "log", "allowlist", "schedules", "passes", "profiles", "person", "check"}
+var Features = []string{"sites", "log", "allowlist", "schedules", "passes", "profiles", "person", "check", "protect"}
 
 // Manager, kuralları değiştirebilen eşli cihazdır.
 type Manager struct {
@@ -85,6 +85,7 @@ type Engine struct {
 	log      blockLog
 	logDirty bool
 	health   Health
+	alerted  bool // yöneticiye uygulanamadığı bildirildi
 	lost     bool // kural dosyası bozuktu
 	subs     map[int]func(contract.Message)
 	subID    int
@@ -171,7 +172,7 @@ func (e *Engine) Blocked(name string) bool {
 	defer e.mu.Unlock()
 	now := e.o.Now()
 	d := e.list.Decide(now, e.people.Current, name)
-	if d.Block {
+	if d.Block && d.Reason != rules.ReasonDNS { // tarayıcıların sürekli denemesi site ziyareti değil
 		e.log.add(name, d.Reason, now)
 		e.logDirty = true
 	}
@@ -189,6 +190,13 @@ func (e *Engine) Engaged() bool {
 	return engaged(e.list)
 }
 
+// ProtectBrowsers: tarayıcıların şifreli DNS'i kapatılsın.
+func (e *Engine) ProtectBrowsers() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return engaged(e.list) && e.list.Protection().Browsers
+}
+
 func engaged(l rules.List) bool { return l.Seq > 0 && l.Mode != rules.ModeFree }
 
 // SetHealth uygulanma durumunu yazar; değiştiyse köprüye bildirir.
@@ -196,7 +204,12 @@ func (e *Engine) SetHealth(h Health) {
 	e.mu.Lock()
 	changed := e.health != h
 	e.health = h
+	alert := !h.Active && h.Problem != "" && !e.alerted
+	e.alerted = !h.Active && (alert || e.alerted)
 	e.mu.Unlock()
+	if alert { // düzelene kadar bir kez
+		e.emit(contract.EventAlert, map[string]string{"what": contract.AlertInactive})
+	}
 	if changed {
 		e.changed()
 	}

@@ -25,6 +25,8 @@ String checkText(GuardList list, GuardCheck c) {
     ('allowlist', _) => 'Kapalı: “Yalnız izinliler” kipi seçili ve site izinli değil.',
     ('schedule', true) => 'Kapalı: saat kuralı. $when',
     ('schedule', false) => 'Açık: saat kuralı. $when',
+    ('dns', _) => 'Kapalı: şifreli DNS sunucusu; tarayıcılar bununla kuralları aşabilir.',
+    ('vpn', _) => 'Kapalı: VPN sağlayıcısı ya da vekil sitesi (Aşma önlemleri).',
     ('pass', true) => 'Kapalı: süreli yasak var.',
     ('pass', false) => 'Açık: süreli izin var.',
     (_, true) => 'Kapalı.',

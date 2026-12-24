@@ -36,3 +36,12 @@ Uzaktan kontrol 5.7.2 ile.
 - [ ] Süreli izin 15 dakika: bitince site yeniden kapanıyor (açık sekme bir süre sürebilir)
 - [ ] "Yalnız izinliler" kipinde bir okul sitesini kayıttan izin vererek açma; kaç adım sürüyor
 - [ ] Çocuk profili: bilgisayarda "Şimdi çocuk kullanıyor" açılınca ve hesap değişince kurallar değişiyor
+
+## 0.5 — Aşma önlemleri
+
+- [ ] Chrome, Edge ve Firefox'ta "güvenli DNS" elle Cloudflare ya da Google seçiliyken: yasaklı site açılmıyor, ayar kilitli görünüyor (`chrome://policy`, `edge://policy`, `about:policies`)
+- [ ] Önlem kapatılınca, Serbest'te ve `uninstall` sonrası ilkeler eski hâlinde
+- [ ] Windows Ayarlar'da ağ kartına "şifreli DNS" açıkken kurallar uygulanıyor
+- [ ] Önlem açıkken Google, YouTube ve Cloudflare arkasındaki siteler olağan açılıyor (443 filtresi fazla şey kapatmıyor)
+- [ ] VPN siteleri kapalıyken bilinen birkaç VPN sitesi açılmıyor; Tailscale çalışıyor
+- [ ] Başka bir program 53 numaralı kapıyı ya da NRPT'yi bozunca telefona "uygulanamıyor" bildirimi

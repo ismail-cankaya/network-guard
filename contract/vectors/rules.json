@@ -286,6 +286,11 @@
       "ask": [
         {"name": "example.com", "block": true, "reason": "allowlist"}
       ]
-    }
+    },
+    {"name": "şifreli DNS adları kapalı; izin ve süreli izin açmaz", "list": {"seq": 1, "mode": "list", "sites": [{"site": "dns.google", "action": "allow"}], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T11:30:00Z", "until": "2026-01-05T12:30:00Z"}]}, "now": "2026-01-05T12:00:00", "ask": [{"name": "dns.google", "block": true, "reason": "dns", "rule": "dns.google"}, {"name": "use-application-dns.net", "block": true, "reason": "dns", "rule": "use-application-dns.net"}, {"name": "a.cloudflare-dns.com", "block": true, "reason": "dns", "rule": "cloudflare-dns.com"}, {"name": "www.cloudflare.com", "block": false, "reason": "pass", "rule": "p"}]},
+    {"name": "Serbest'te şifreli DNS de açık", "list": {"seq": 1, "mode": "free", "sites": [], "protect": {"browsers": true, "vpn": true}}, "now": "2026-01-05T12:00:00", "ask": [{"name": "dns.google", "block": false}, {"name": "nordvpn.com", "block": false}]},
+    {"name": "serbest profilde şifreli DNS kapalı, VPN açık", "list": {"seq": 1, "mode": "list", "sites": [], "protect": {"browsers": true, "vpn": true}, "profiles": [{"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}]}, "now": "2026-01-05T12:00:00", "people": ["account:2"], "ask": [{"name": "dns.google", "block": true, "reason": "dns", "rule": "dns.google"}, {"name": "nordvpn.com", "block": false}]},
+    {"name": "VPN siteleri seçilince kapanır, izin verilen açık kalır", "list": {"seq": 1, "mode": "list", "sites": [{"site": "protonvpn.com", "action": "allow"}], "protect": {"browsers": false, "vpn": true}}, "now": "2026-01-05T12:00:00", "ask": [{"name": "my.nordvpn.com", "block": true, "reason": "vpn", "rule": "nordvpn.com"}, {"name": "protonvpn.com", "block": false, "reason": "site", "rule": "protonvpn.com"}]},
+    {"name": "VPN siteleri seçilmezse açık", "list": {"seq": 1, "mode": "list", "sites": []}, "now": "2026-01-05T12:00:00", "ask": [{"name": "nordvpn.com", "block": false}]}
   ]
 }

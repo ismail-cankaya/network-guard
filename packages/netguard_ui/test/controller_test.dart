@@ -150,4 +150,11 @@ void main() {
     expect(c.list!.profiles.single.sites.single.site, 'ders.com');
     expect(await ask('ders.com'), (false, 'site'));
   });
+
+  test('önlemler gerçek motorda', () async {
+    final c = await manager();
+    await c.edit(GuardEdit.protect(const GuardProtect(vpn: true)));
+    expect((await c.check('nordvpn.com')).reason, 'vpn');
+    expect((await c.check('dns.google')).reason, 'dns');
+  });
 }

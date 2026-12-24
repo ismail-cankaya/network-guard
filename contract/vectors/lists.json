@@ -30,6 +30,8 @@
     {"name": "adsız profil", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "c", "name": ""}]}, "error": "invalid"},
     {"name": "bir kişi iki profilde", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "a", "name": "A", "link": "kid:1"}, {"id": "b", "name": "B", "link": "kid:1"}]}, "error": "invalid"},
     {"name": "profilde bilinmeyen kip", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "a", "name": "A", "mode": "x"}]}, "error": "invalid"},
-    {"name": "profilde bilinmeyen alan", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "a", "name": "A", "future": 1}]}, "error": "update_required"}
+    {"name": "profilde bilinmeyen alan", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "a", "name": "A", "future": 1}]}, "error": "update_required"},
+    {"name": "önlemler", "in": {"seq": 1, "mode": "list", "sites": [], "protect": {"browsers": false, "vpn": true}}, "out": {"seq": 1, "mode": "list", "sites": [], "protect": {"browsers": false, "vpn": true}}},
+    {"name": "bilinmeyen önlem", "in": {"seq": 1, "mode": "list", "sites": [], "protect": {"x": true}}, "error": "update_required"}
   ]
 }

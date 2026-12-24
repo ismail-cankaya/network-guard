@@ -31,6 +31,9 @@ type machine struct {
 	health  []core.Health
 	events  []string
 	changes chan struct{}
+	// tarayıcı ilkeleri istenmiyor / yazılamıyor
+	noBrowsers  bool
+	browsersErr error
 }
 
 type way struct {
@@ -41,6 +44,18 @@ type way struct {
 func (w way) Name() string { return w.name }
 func (w way) Apply() error { w.m.set(w.name, true); return nil }
 func (w way) Clear() error { w.m.set(w.name, false); return nil }
+
+type browsers struct{ way }
+
+func (b browsers) Apply() error {
+	b.m.mu.Lock()
+	err := b.m.browsersErr
+	b.m.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return b.way.Apply()
+}
 
 func (m *machine) set(name string, on bool) {
 	m.mu.Lock()
@@ -96,7 +111,9 @@ func newMachine() *machine {
 			}
 		},
 		Flush: func() {}, Online: func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.online }, Changes: m.changes,
-		Engaged: func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.engaged },
+		Engaged:      func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.engaged },
+		Browsers:     browsers{way{m, "browsers"}},
+		WantBrowsers: func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.engaged && !m.noBrowsers },
 		Health: func(h core.Health) {
 			m.mu.Lock()
 			defer m.mu.Unlock()
@@ -133,7 +150,7 @@ func run(t *testing.T, f func(m *machine)) {
 			cancel()
 			<-done
 			synctest.Wait()
-			if m.applied["nrpt"] || m.applied["adapter"] || m.filter || m.serving {
+			if m.applied["nrpt"] || m.applied["adapter"] || m.applied["browsers"] || m.filter || m.serving {
 				t.Errorf("durunca geri alınmadı: %+v", m)
 			}
 		}()
@@ -157,6 +174,7 @@ func TestReleaseOrder(t *testing.T) {
 		m.engaged = false
 		m.x.Poke()
 		m.wait(0)
+		m.events = slices.DeleteFunc(m.events, func(s string) bool { return s == "-browsers" }) // sırası önemsiz
 		if want := []string{"-filter", "-nrpt", "-serve"}; !slices.Equal(m.events, want) {
 			t.Errorf("%v, beklenen %v", m.events, want)
 		}
@@ -264,6 +282,26 @@ func TestOfflineIsNotFailure(t *testing.T) {
 		m.wait(0)
 		if !m.last().Active || !m.filter {
 			t.Errorf("%+v", m)
+		}
+	})
+}
+
+func TestBrowserPolicies(t *testing.T) {
+	run(t, func(m *machine) {
+		if !m.applied["browsers"] {
+			t.Error("yazılmadı")
+		}
+		m.noBrowsers = true
+		m.x.Poke()
+		m.wait(0)
+		if m.applied["browsers"] || !m.last().Active {
+			t.Error("seçim kapatılınca kaldı")
+		}
+		m.noBrowsers, m.browsersErr = false, errors.New("izin yok")
+		m.x.Poke()
+		m.wait(0)
+		if m.last() != (core.Health{Active: true, Problem: ProblemBrowsers}) {
+			t.Errorf("%+v", m.last())
 		}
 	})
 }

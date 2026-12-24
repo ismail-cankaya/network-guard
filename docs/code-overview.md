@@ -17,6 +17,7 @@ Zarf, metot adları, hata kodları; `vectors` ve `data` programın içine gömü
 - `Parse`: listeyi çözer ve denetler. Bilinmeyen alan `ErrNewer`.
 - `List.Decide`: karar. Saat ve ekrandaki kişi dışarıdan verilir.
 - `timed.go`: saat kuralları, süreli izin (`Stamp` motorun saatini yazar), profiller.
+- `protect.go`: aşma önlemleri ve `data/protect.json`.
 
 ### `internal/dns`
 - `ParseQuestion`, `Reply`: yalnız soru bölümü okunur. Etiketin içinde nokta olan ad reddedilir, yoksa başka bir ada benzetilebilirdi.
@@ -34,7 +35,7 @@ Yönlendirmenin sahibi. İşletim sistemine dokunan her şey `Options` ile veril
 
 ### `internal/win`
 - `nrpt_windows.go`: "bütün adlar bize" kuralı. `adapter_windows.go`: yedek yol ve `adapters.json` yedeği.
-- `filter_windows.go`: doğrudan DNS filtresi. `net_windows.go`: olağan sunucular, ağ değişimi (2 sn birleştirilir).
+- `filter_windows.go`: doğrudan DNS filtresi. `policies_windows.go`: tarayıcı ilkeleri ve `policies.json` yedeği. `net_windows.go`: olağan sunucular, ağ değişimi (2 sn birleştirilir).
 - `install_windows.go`: kurma, güncelleme, kaldırma; veri klasörünün izinleri. `run_windows.go`: hepsini birleştirir.
 - Kayıt defterine yazan testler yalnız `NETGUARD_SANDBOX` verilince çalışır.
 
@@ -47,5 +48,5 @@ Motorun çekirdeği, sisteme dokunmadan, bir TCP adresinde. Köprünün ve ekran
 ### `packages/netguard_ui`
 - `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler).
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.
-- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici.
+- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici.
 - Testler: `controller_test` gerçek motor çekirdeğine, `view_test` sahte bir cihaza karşı. `shots_test` ekran görüntüsü üretir.

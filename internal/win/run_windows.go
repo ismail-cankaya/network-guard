@@ -28,11 +28,13 @@ type Engine struct {
 func (r *Engine) Run(ctx context.Context) error {
 	log := r.Options.Log
 	saved, redirects := Redirects(r.Options.Dir)
+	browsers := NewPolicies(r.Options.Dir)
+	restore := func() { _ = enforce.Restore(append(redirects, browsers), log) }
 	var enf *enforce.Enforcer
 	r.Options.RulesChanged = func() { Flush(); enf.Poke() } // önbellekteki yanıt eski kuralı yaşatmasın
 	e, err := core.Open(r.Options)
 	if err != nil {
-		_ = enforce.Restore(redirects, log)
+		restore()
 		return err
 	}
 	r.Core = e
@@ -53,7 +55,7 @@ func (r *Engine) Run(ctx context.Context) error {
 			return c, nil
 		},
 		Filter: OpenFilter, Lookup: Lookup, Flush: Flush, Online: n.Online, Changes: n.Changes(),
-		Engaged: e.Engaged,
+		Engaged: e.Engaged, Browsers: browsers, WantBrowsers: e.ProtectBrowsers,
 		Health: func(h core.Health) {
 			e.SetHealth(h)
 			if r.Ready != nil {
@@ -64,7 +66,7 @@ func (r *Engine) Run(ctx context.Context) error {
 	})
 	if r.Pipe {
 		if err := ServePipe(ctx, e); err != nil {
-			_ = enforce.Restore(redirects, log)
+			restore()
 			return err
 		}
 	}

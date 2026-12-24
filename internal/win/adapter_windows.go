@@ -105,15 +105,19 @@ func (a *Adapters) save() error {
 		}
 		return nil
 	}
-	b, err := json.Marshal(a.old)
+	return saveJSON(a.path, a.old)
+}
+
+func saveJSON(path string, v any) error {
+	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	tmp := a.path + ".new"
+	tmp := path + ".new"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, a.path)
+	return os.Rename(tmp, path)
 }
 
 // setOffline takılı olmayan kartın ayarını kayıt defterinden düzeltir: geri takılınca bizim adresimizle

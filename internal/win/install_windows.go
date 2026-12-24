@@ -56,7 +56,7 @@ func Redirects(dir string) (*Adapters, []enforce.Redirect) {
 // Restore hizmet kapalıyken interneti olağan hâline döndürür. Filtre hizmetle birlikte kalkmıştır.
 func Restore(dir string, log *slog.Logger) error {
 	_, rs := Redirects(dir)
-	err := enforce.Restore(rs, log)
+	err := enforce.Restore(append(rs, NewPolicies(dir)), log)
 	Flush()
 	return err
 }

@@ -40,7 +40,14 @@ void main() {
 
   testWidgets('eski motorda yeni bölümler görünmez', (t) async {
     await show(t, FakeLink());
-    for (final s in ['Saatler', 'Süreli izin', 'Profiller', 'Yalnız izinliler', 'Site neden kapalı?']) {
+    for (final s in [
+      'Saatler',
+      'Süreli izin',
+      'Profiller',
+      'Yalnız izinliler',
+      'Site neden kapalı?',
+      'Aşma önlemleri',
+    ]) {
       expect(find.text(s), findsNothing);
     }
   });
@@ -206,9 +213,17 @@ void main() {
     expect(find.text('Kapalı: saat kuralı. Uyku: Hafta içi, 22:00–07:00 (ertesi gün)'), findsOneWidget);
   });
 
+  testWidgets('aşma önlemleri', (t) async {
+    final link = await show(t, FakeLink(features: allFeatures));
+    await tap(t, 'VPN ve vekil sitelerini kapat');
+    expect(link.list['protect'], {'browsers': true, 'vpn': true});
+    await tap(t, 'Tarayıcıların kendi DNS’ini kapat');
+    expect(link.list['protect'], {'browsers': false, 'vpn': true});
+  });
+
   test('her nedenin metni var', () {
     final list = GuardList({'seq': 1, 'mode': 'list', 'sites': <Object?>[]});
-    for (final r in ['', 'system', 'site', 'closed', 'allowlist', 'schedule', 'pass', 'yeni']) {
+    for (final r in ['', 'system', 'site', 'closed', 'allowlist', 'schedule', 'pass', 'dns', 'vpn', 'yeni']) {
       for (final b in [true, false]) {
         final s = checkText(list, GuardCheck({'site': 'a.com', 'block': b, 'reason': r, 'rule': 'a.com'}));
         expect(s, isNotEmpty);

@@ -59,6 +59,7 @@ type List struct {
 	Schedules []Schedule `json:"schedules,omitempty"`
 	Passes    []Pass     `json:"passes,omitempty"`
 	Profiles  []Profile  `json:"profiles,omitempty"`
+	Protect   *Protect   `json:"protect,omitempty"`
 }
 
 // Default, yönetici henüz liste göndermemişken geçerli olandır: her şey açık.
@@ -161,6 +162,8 @@ const (
 	ReasonAllowlist = "allowlist" // yalnız izinliler kipi, site izinli değil
 	ReasonSchedule  = "schedule"  // saat kuralı
 	ReasonPass      = "pass"      // süreli izin ya da yasak
+	ReasonDNS       = "dns"       // şifreli DNS sunucusu: kuralları aşar
+	ReasonVPN       = "vpn"       // VPN sağlayıcısı ya da vekil sitesi
 )
 
 // Decision, bir sorgunun sonucudur. Rule kararı veren kuralın sitesi ya da kimliğidir.
@@ -176,6 +179,11 @@ func (l *List) Decide(now time.Time, people []string, name string) Decision {
 	name = strings.TrimSuffix(lower(name), ".")
 	if system(name) {
 		return Decision{Reason: ReasonSystem}
+	}
+	if l.Mode != ModeFree { // kişiden bağımsız: önlemler bütün cihaz içindir
+		if r := covering(protect.DNS, name); r != "" {
+			return Decision{Block: true, Reason: ReasonDNS, Rule: r}
+		}
 	}
 	who := l.Active(people)
 	mode, profile := l.Mode, ""
@@ -207,6 +215,11 @@ func (l *List) Decide(now time.Time, people []string, name string) Decision {
 	if d, ok := l.row(now, "", l.Sites, name); ok {
 		return d
 	}
+	if l.Protection().VPN {
+		if r := covering(protect.VPN, name); r != "" {
+			return Decision{Block: true, Reason: ReasonVPN, Rule: r}
+		}
+	}
 	if mode == ModeAllowlist {
 		return Decision{Block: true, Reason: ReasonAllowlist}
 	}
@@ -231,6 +244,16 @@ func (l *List) row(now time.Time, profile string, sites []Site, name string) (De
 		}
 	}
 	return Decision{}, false
+}
+
+// covering name'i kapsayan ilk addır; yoksa boş.
+func covering(list []string, name string) string {
+	for _, r := range list {
+		if covers(r, name) {
+			return r
+		}
+	}
+	return ""
 }
 
 var essential = mustNames("essential.json")

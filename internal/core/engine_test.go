@@ -194,7 +194,11 @@ func TestNotAppliedWhileInactive(t *testing.T) {
 	e := open(t, t.TempDir(), newClock())
 	setup(t, e)
 	var events int
-	defer e.Subscribe(func(contract.Message) { events++ })()
+	defer e.Subscribe(func(m contract.Message) {
+		if m.Event == contract.EventChanged {
+			events++
+		}
+	})()
 	e.SetHealth(Health{Problem: "redirect"})
 	e.SetHealth(Health{Problem: "redirect"})
 	if events != 1 {
@@ -275,5 +279,41 @@ func TestPersonSurvivesRestart(t *testing.T) {
 	person("")
 	if e.Blocked("example.com") {
 		t.Error("çocuk ekrandan ayrılınca kural kaldı")
+	}
+}
+
+// Kurallar uygulanamıyorsa yönetici bir kez uyarılır; düzelip yeniden bozulursa yine.
+func TestInactiveAlert(t *testing.T) {
+	e := open(t, t.TempDir(), newClock())
+	n := 0
+	defer e.Subscribe(func(m contract.Message) {
+		if m.Event == contract.EventAlert && string(m.Data) == `{"what":"inactive"}` {
+			n++
+		}
+	})()
+	bad := Health{Problem: "redirect"}
+	for i, h := range []Health{{}, {Active: true, Problem: "direct_dns"}, bad, {Problem: "port"}, bad} {
+		e.SetHealth(h)
+		if want := min(max(i-1, 0), 1); n != want {
+			t.Errorf("%d: %d uyarı", i, n)
+		}
+	}
+	e.SetHealth(Health{Active: true})
+	e.SetHealth(bad)
+	if n != 2 {
+		t.Errorf("yeniden bozulunca %d", n)
+	}
+}
+
+// Şifreli DNS denemeleri kapalıdır ama kayda girmez.
+func TestSecureDNSNotLogged(t *testing.T) {
+	e := open(t, t.TempDir(), newClock())
+	setup(t, e)
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":4,"mode":"list","sites":[],"protect":{"browsers":false,"vpn":true}}}`))
+	if !e.Blocked("use-application-dns.net") || !e.Blocked("www.nordvpn.com") || e.ProtectBrowsers() {
+		t.Error("önlem uygulanmadı")
+	}
+	if s := string(must(t, call(t, e, phone, contract.MethodLogGet, `{}`)).Result); strings.Contains(s, "use-app") || !strings.Contains(s, `"vpn"`) {
+		t.Error(s)
 	}
 }

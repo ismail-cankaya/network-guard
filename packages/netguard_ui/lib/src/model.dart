@@ -37,6 +37,7 @@ class GuardStatus {
   /// Motorun bildiği bölümler; bilmediği ekranda görünmez.
   Set<String> get features => {for (final f in _engine?['features'] as List? ?? const []) '$f'};
   bool get rulesLost => _engine?['rulesLost'] == true;
+  String get platform => _engine?['platform'] as String? ?? '';
   String get version => _engine?['engine'] as String? ?? '';
   GuardHealth get health => GuardHealth.of(_engine?['health']);
 }
@@ -95,6 +96,7 @@ class GuardList {
   List<GuardSite> get sites => [for (final m in _list(json['sites'])) GuardSite.of(m)];
 
   List<GuardSchedule> get schedules => [for (final m in _list(json['schedules'])) GuardSchedule.of(m)];
+  GuardProtect get protect => GuardProtect.of(json['protect']);
   List<GuardProfile> get profiles => [for (final m in _list(json['profiles'])) GuardProfile.of(m)];
 
   /// Süresi [now]'da dolmamış olanlar.
@@ -241,6 +243,17 @@ class GuardProfile {
   };
 }
 
+/// Kuralları aşmaya karşı seçilebilen önlemler.
+class GuardProtect {
+  const GuardProtect({this.browsers = true, this.vpn = false});
+  factory GuardProtect.of(Object? v) =>
+      v is Map ? GuardProtect(browsers: v['browsers'] == true, vpn: v['vpn'] == true) : const GuardProtect();
+  final bool browsers;
+  final bool vpn;
+
+  Json toJson() => {'browsers': browsers, 'vpn': vpn};
+}
+
 /// Cihazı kullanabilen kişi: bir hesap ya da çocuk profili.
 class GuardPerson {
   GuardPerson(Json m) : id = '${m['id']}', name = m['name'] as String? ?? '', kid = m['kid'] == true;
@@ -280,6 +293,7 @@ class GuardEdit {
   GuardEdit.removeSite(String site) : this.item('sites', site, null);
 
   GuardEdit.schedule(GuardSchedule s) : this.item('schedules', s.id, s.toJson());
+  GuardEdit.protect(GuardProtect p) : this.set('protect', p.toJson());
   GuardEdit.pass(GuardPass p) : this.item('passes', p.id, p.toJson());
   GuardEdit.profile(GuardProfile p) : this.item('profiles', p.id, p.toJson());
 

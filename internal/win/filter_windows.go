@@ -4,13 +4,16 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"slices"
 
 	"github.com/tailscale/wf"
 	"golang.org/x/sys/windows"
+
+	"networkguard/internal/rules"
 )
 
 // OpenFilter, bilgisayardaki programların dışarıya doğrudan DNS sormasını kapatır (53 ve şifreli
-// 853). Kuralların tamamı oturuma bağlıdır: Close'da ya da süreç ölünce Windows kendisi kaldırır.
+// 853) ve bilinen şifreli DNS sunucularına 443'ten bağlanmasını. Kuralların tamamı oturuma bağlıdır: Close'da ya da süreç ölünce Windows kendisi kaldırır.
 func OpenFilter() (io.Closer, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -60,6 +63,14 @@ func addRules(s *wf.Session, app string) error {
 		for _, a := range foreign {
 			if a = a.WithZone(""); a.Is4() == l.v4 {
 				if err := add(l.id, "başka programın DNS'i", 10, wf.ActionPermit, eq(wf.FieldIPRemoteAddress, netip.Addr(a))); err != nil {
+					return err
+				}
+			}
+		}
+		for _, a := range rules.SecureDNS() {
+			if a.Is4() == l.v4 && !slices.Contains(foreign, a) {
+				if err := add(l.id, "şifreli DNS", 1, wf.ActionBlock,
+					eq(wf.FieldIPRemoteAddress, a), eq(wf.FieldIPRemotePort, uint16(443))); err != nil {
 					return err
 				}
 			}
