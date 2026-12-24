@@ -33,6 +33,7 @@ class GuardApp : Application() {
     private val main = Handler(Looper.getMainLooper())
     private val foreign = mutableSetOf<Network>() // başka uygulamaların VPN'leri; ana iş parçacığı
     private var service: GuardVpnService? = null
+    private var starting = false // hizmet istendi, daha açılmadı
 
     /** Olağan ağın DNS sunucuları. Kendi VPN'imizin dışındayız: varsayılan ağ gerçek ağdır. */
     @Volatile
@@ -55,6 +56,7 @@ class GuardApp : Application() {
         val tick = object : Runnable {
             override fun run() {
                 engine.tick()
+                if (starting) sync() // istek karşılıksız kaldı
                 main.postDelayed(this, 60_000)
             }
         }
@@ -79,8 +81,7 @@ class GuardApp : Application() {
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
         cm.registerNetworkCallback(vpn, object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) {
-                val own = if (Build.VERSION.SDK_INT >= 30) c.ownerUid == Process.myUid() else service != null
-                if (!own && foreign.add(network)) sync()
+                if (!own(c) && foreign.add(network)) sync()
             }
 
             override fun onLost(network: Network) {
@@ -89,12 +90,28 @@ class GuardApp : Application() {
         }, main)
     }
 
-    /** Başka bir VPN açık mı; ana iş parçacığında. */
-    val otherVpn: Boolean get() = service == null && foreign.isNotEmpty()
+    private fun own(c: NetworkCapabilities) =
+        if (Build.VERSION.SDK_INT >= 30) c.ownerUid == Process.myUid() else service != null
+
+    /**
+     * Başka bir VPN açık mı; ana iş parçacığında. Ağlar doğrudan da sorulur: süreç yeni açıldıysa
+     * bildirimler daha gelmemiştir.
+     */
+    val otherVpn: Boolean get() {
+        if (service != null) return false
+        val cm = getSystemService(ConnectivityManager::class.java)
+        @Suppress("DEPRECATION") // bildirim beklemeden soran başka yol yok
+        for (n in cm.allNetworks) {
+            val c = cm.getNetworkCapabilities(n) ?: continue
+            if (c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && !own(c)) foreign += n
+        }
+        return foreign.isNotEmpty()
+    }
 
     /** VPN'i istenen duruma getirir; ana iş parçacığında. */
     fun sync() {
         val running = service
+        starting = false
         when {
             !engine.engaged -> {
                 running?.close()
@@ -109,6 +126,7 @@ class GuardApp : Application() {
             VpnService.prepare(this) != null -> problem("vpn_permission", R.string.problem_permission)
             else -> try {
                 startForegroundService(Intent(this, GuardVpnService::class.java))
+                starting = true
             } catch (e: IllegalStateException) { // arka planda başlatılamadı
                 Log.w(TAG, "başlatılamadı", e)
                 problem("vpn_permission", R.string.problem_permission)
@@ -118,6 +136,7 @@ class GuardApp : Application() {
 
     fun started(s: GuardVpnService) {
         service = s
+        starting = false
         notifyProblem(null)
         report()
     }
@@ -125,6 +144,7 @@ class GuardApp : Application() {
     /** [problem] null: istenerek durdu. */
     fun stopped(problem: String?) {
         service = null
+        starting = false
         when (problem) {
             null -> {}
             "vpn" -> problem(problem, R.string.problem_vpn)

@@ -43,7 +43,9 @@ class GuardVpnService : VpnService() {
         } else {
             startForeground(GuardApp.ID_STATE, n)
         }
-        if (closed || !app.engine.engaged) {
+        // Android kapanan örneği yeniden kullanabilir: yeni istek onu yeniden açar.
+        closed = false
+        if (!app.engine.engaged) {
             close()
             return START_NOT_STICKY
         }
