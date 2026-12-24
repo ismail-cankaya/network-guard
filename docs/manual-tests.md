@@ -94,8 +94,8 @@ Uzaktan kontrol 5.7.4 ile. Önce sürüm yayımlanmalı: [release.md](release.md
 
 ## 1.0.1
 
-- [ ] Windows: kullanıcı hesabından `127.53.53.53:53`'e yüzlerce TCP bağlantısı açıkken yasaklı site kapalı kalıyor, durum "uygulanıyor"
-- [ ] Windows: güncelleme yarıda kalınca (dosya kilitli, disk dolu) eski sürüm yeniden çalışıyor
-- [ ] Windows: `C:\ProgramData\NetworkGuard` kurulumdan önce başka klasöre bağlantıysa bağlantı silinip gerçek klasör açılıyor, hedefin izinleri değişmiyor
+- [ ] Windows: yoğun DNS yükü altında yasaklı site kapalı kalıyor, durum "uygulanıyor"
+- [ ] Windows: güncelleme yarıda kalınca eski sürüm yeniden çalışıyor
+- [ ] Windows: temiz kurulumda ve 1.0.0'ın üstüne kurulumda veri klasörü yalnız yöneticiye ve sisteme açık
 - [ ] Android: Serbest'e alıp hemen "Yasaklılar kapalı"ya dönme (art arda birkaç kez): VPN yeniden açılıyor
-- [ ] Android: Tailscale açıkken motorun süreci yeniden başlayınca (uygulama güncelleme, belleğin boşaltılması) Tailscale açık kalıyor
+- [ ] Android: başka bir VPN açıkken uygulama güncellenince o VPN açık kalıyor
