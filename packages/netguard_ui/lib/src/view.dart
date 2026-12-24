@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'audit.dart';
 import 'check.dart';
 import 'controller.dart';
 import 'link.dart';
@@ -19,11 +20,14 @@ import 'widgets.dart';
 
 /// Bir cihazın Güvenlik ağı sayfası. Kaydırma ve başlık uygulamanındır.
 class GuardView extends StatefulWidget {
-  const GuardView({super.key, required this.controller, this.peers});
+  const GuardView({super.key, required this.controller, this.peers, this.onSetup});
   final GuardController controller;
 
   /// Verilirse kurallar öteki cihazlarla ortak olabilir.
   final GuardPeers? peers;
+
+  /// Cihazın başında motorun izin ekranını açar (Android).
+  final Future<void> Function()? onSetup;
 
   @override
   State<GuardView> createState() => _GuardViewState();
@@ -142,8 +146,24 @@ class _GuardViewState extends State<GuardView> {
           ],
         ),
       if (c.waiting && !s.unlocked) _waiting(s.ready),
-      if (s.ready && (s.manager || c.local) && !s.unlocked) _lock(s),
-      if (s.ready && c.local && s.unlocked) ManagersView(controller: c),
+      if (s.ready && c.local && s.health.problem != null) _problem(s.health.problem!),
+      if (s.ready && (s.manager || c.local) && !s.unlocked)
+        s.ownPassword && !s.parentPassword ? _noPassword() : _lock(s),
+      if (s.ready && c.local && s.unlocked) ...[
+        ManagersView(controller: c),
+        if (s.ownPassword || s.audit)
+          Group(
+            children: [
+              if (s.ownPassword)
+                GuardRow(
+                  icon: Icons.password,
+                  title: 'Ebeveyn parolasını değiştir',
+                  onTap: _busy ? null : _setPassword,
+                ),
+              if (s.audit) _auditRow(context),
+            ],
+          ),
+      ],
       if (s.ready && s.manager && s.unlocked) ..._rules(context, s),
     ];
   }
@@ -182,6 +202,45 @@ class _GuardViewState extends State<GuardView> {
       _ => null,
     };
   }
+
+  Widget _problem(String problem) => Group(
+    children: [
+      GuardRow(
+        icon: Icons.warning_amber,
+        iconColor: Theme.of(context).colorScheme.error,
+        title: problem == 'vpn_permission' ? 'İzin gerekiyor' : 'Kurallar uygulanamıyor',
+        subtitle: problemText(problem),
+        end: widget.onSetup != null && (problem == 'vpn_permission' || problem == 'vpn')
+            ? TextButton(onPressed: _busy ? null : () => _run(widget.onSetup!), child: const Text('İzin ver'))
+            : null,
+      ),
+    ],
+  );
+
+  Widget _noPassword() => Group(
+    children: [
+      GuardRow(
+        icon: Icons.password,
+        title: 'Ebeveyn parolası belirlenmemiş',
+        subtitle: c.local
+            ? 'Yöneticiyi seçmek ve kuralları değiştirmek için bu parola sorulur. Telefonu kullanan çocuk bilmemeli.'
+            : 'Denetlenecek telefonda Uzaktan Kontrol uygulamasını açın; Güvenlik ağı sayfasında parolayı belirleyin.',
+        end: c.local ? TextButton(onPressed: _busy ? null : _setPassword, child: const Text('Belirle')) : null,
+      ),
+    ],
+  );
+
+  Future<void> _setPassword() => showDialog<void>(
+    context: context,
+    builder: (_) => NewPasswordDialog(submit: c.setPassword),
+  );
+
+  Widget _auditRow(BuildContext context) => GuardRow(
+    icon: Icons.fact_check_outlined,
+    title: 'Denetim günlüğü',
+    subtitle: 'Kim, ne zaman, neyi değiştirdi; site adı yazılmaz',
+    onTap: () => pushGuardPage(context, 'Denetim günlüğü', AuditView(controller: c)),
+  );
 
   Widget _lock(GuardStatus s) {
     final key = _keyReady && s.hasKey;
@@ -308,6 +367,7 @@ class _GuardViewState extends State<GuardView> {
             subtitle: s.backup ? 'Bu cihaz yedek yönetici' : 'Kuralları bu cihaz gönderiyor',
             onTap: () => pushGuardPage(context, 'Yönetici', ManagersView(controller: c)),
           ),
+          if (s.audit) _auditRow(context),
           if (_keyReady && !s.hasKey)
             GuardRow(
               icon: Icons.fingerprint,

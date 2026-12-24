@@ -48,6 +48,24 @@ String problemText(String? problem) => switch (problem) {
   _ => 'Kurallar uygulanamıyor. İnternet açık.',
 };
 
+/// Denetim günlüğü satırının başlığı.
+String auditText(GuardAudit e) {
+  final what = switch (e.action) {
+    'netguard.unlock' => 'Kilit açma',
+    'netguard.password' => 'Ebeveyn parolası',
+    'netguard.rules.put' => 'Kural değişikliği',
+    'netguard.log.clear' => 'Kaydı silme',
+    'netguard.managers.set' => 'Yönetici seçme',
+    'netguard.managers.remove' => 'Yöneticiyi çıkarma',
+    _ => e.action,
+  };
+  return switch (e.result) {
+    'denied' => '$what: reddedildi',
+    'failed' => '$what: yapılamadı',
+    _ => what,
+  };
+}
+
 String agoText(DateTime at, DateTime now) {
   final d = now.difference(at);
   if (d.inMinutes < 1) return 'az önce';

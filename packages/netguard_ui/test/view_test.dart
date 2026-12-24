@@ -4,7 +4,13 @@ import 'package:netguard_ui/netguard_ui.dart';
 
 import 'fake_link.dart';
 
-Future<void> show(WidgetTester t, FakeLink link, {bool local = false, GuardApprover? approver}) async {
+Future<void> show(
+  WidgetTester t,
+  FakeLink link, {
+  bool local = false,
+  GuardApprover? approver,
+  Future<void> Function()? onSetup,
+}) async {
   final c = GuardController(link, local: local, approver: approver);
   addTearDown(c.dispose);
   await t.pumpWidget(
@@ -12,7 +18,7 @@ Future<void> show(WidgetTester t, FakeLink link, {bool local = false, GuardAppro
       home: Scaffold(
         body: ListView(
           padding: const EdgeInsets.all(16),
-          children: [GuardView(controller: c)],
+          children: [GuardView(controller: c, onSetup: onSetup)],
         ),
       ),
     ),
@@ -37,6 +43,43 @@ void main() {
     await show(t, FakeLink(state: 'update', update: 'engine'));
     expect(find.text('Güncelle'), findsOneWidget);
     expect(find.textContaining('eski kurallar çalışır'), findsOneWidget);
+  });
+
+  testWidgets('telefonun başında parola konur, izin verilir, günlük okunur', (t) async {
+    var setup = 0;
+    final link = FakeLink(
+      manager: false,
+      hasManager: false,
+      unlocked: false,
+      parentPassword: false,
+      ownPassword: true,
+      health: {'active': false, 'problem': 'vpn_permission'},
+    );
+    await show(t, link, local: true, onSetup: () async => setup++);
+    await t.tap(find.text('İzin ver'));
+    await t.pumpAndSettle();
+    expect(setup, 1);
+    await t.tap(find.text('Belirle'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'gizli');
+    await t.enterText(find.byType(TextField).last, 'gizl');
+    await t.tap(find.text('Kaydet'));
+    await t.pumpAndSettle();
+    expect(find.text('İki parola aynı değil'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, 'gizli');
+    await t.tap(find.text('Kaydet'));
+    await t.pumpAndSettle();
+    expect(link.last('netguard.password'), {'password': 'gizli'});
+    expect(find.text('Yönetici yap'), findsWidgets);
+    await t.tap(find.text('Denetim günlüğü'));
+    await t.pumpAndSettle();
+    expect(find.text('Kilit açma: reddedildi'), findsOneWidget);
+  });
+
+  testWidgets('parolasız telefonu uzaktaki açamaz', (t) async {
+    await show(t, FakeLink(unlocked: false, parentPassword: false, ownPassword: true));
+    expect(find.textContaining('parolayı belirleyin'), findsOneWidget);
+    expect(find.text('Aç'), findsNothing);
   });
 
   testWidgets('yönetici olmayan kuralları görmez', (t) async {

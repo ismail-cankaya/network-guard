@@ -12,6 +12,7 @@ class FakeLink implements GuardLink {
     this.unlocked = true,
     this.parentPassword = true,
     this.key = false,
+    this.ownPassword = false,
     this.health = const {'active': true},
     this.features = const ['sites', 'log'],
     Map<String, Object?>? list,
@@ -22,7 +23,7 @@ class FakeLink implements GuardLink {
 
   String state;
   String? update;
-  bool manager, hasManager, unlocked, parentPassword, key;
+  bool manager, hasManager, unlocked, parentPassword, key, ownPassword;
   Map<String, Object?> health;
   List<String> features;
   Map<String, Object?> list;
@@ -41,7 +42,11 @@ class FakeLink implements GuardLink {
     'state': state,
     'update': ?update,
     'unlocked': unlocked,
-    'auth': {'parentPassword': parentPassword, 'key': key},
+    'auth': {
+      'parentPassword': parentPassword,
+      'key': key,
+      if (ownPassword) ...{'setPassword': true, 'audit': true},
+    },
     if (state != 'ready') 'manager': manager,
     if (state == 'ready')
       'status': {
@@ -79,6 +84,15 @@ class FakeLink implements GuardLink {
         }
         unlocked = true;
         return _status;
+      case 'netguard.password':
+        parentPassword = unlocked = true;
+        return _status;
+      case 'netguard.audit':
+        return {
+          'entries': [
+            {'at': '2026-01-05T09:00:00Z', 'name': 'Bu telefon', 'action': 'netguard.unlock', 'result': 'denied'},
+          ],
+        };
       case 'netguard.key':
         key = true;
         return _status;

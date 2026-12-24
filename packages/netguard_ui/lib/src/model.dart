@@ -27,6 +27,12 @@ class GuardStatus {
   /// Cihazda ebeveyn parolası var; yoksa Windows yöneticisi sorulur.
   bool get parentPassword => _auth['parentPassword'] == true;
 
+  /// Cihazda Windows yöneticisi yok (telefon): ebeveyn parolası bu sayfada, cihazın başında konur.
+  bool get ownPassword => _auth['setPassword'] == true;
+
+  /// Köprünün denetim günlüğü bu sayfadan okunur.
+  bool get audit => _auth['audit'] == true;
+
   /// Cihaz bu telefonun onay anahtarını biliyor.
   bool get hasKey => _auth['key'] == true;
 
@@ -41,6 +47,20 @@ class GuardStatus {
   String get platform => _engine?['platform'] as String? ?? '';
   String get version => _engine?['engine'] as String? ?? '';
   GuardHealth get health => GuardHealth.of(_engine?['health']);
+}
+
+/// Denetim günlüğünün bir satırı (`netguard.audit`).
+class GuardAudit {
+  GuardAudit(Json m)
+    : at = DateTime.tryParse('${m['at']}')?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0),
+      name = '${m['name'] ?? ''}',
+      action = '${m['action'] ?? ''}',
+      result = '${m['result'] ?? ''}',
+      detail = '${m['detail'] ?? ''}';
+  final DateTime at;
+  final String name, action, result, detail;
+
+  static List<GuardAudit> list(Json m) => [for (final e in _list(m['entries'])) GuardAudit(e)];
 }
 
 /// Kuralların o an gerçekten uygulanıp uygulanmadığı.

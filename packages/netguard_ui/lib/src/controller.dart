@@ -127,6 +127,12 @@ class GuardController extends ChangeNotifier {
 
   Future<void> unlock(String password, {String? account}) => _unlock({'password': password, 'account': ?account});
 
+  /// Telefonun başında ebeveyn parolasını koyar ya da değiştirir; ilki sayfayı da açar.
+  Future<void> setPassword(String password) async =>
+      _take(await link.call('netguard.password', {'password': password}));
+
+  Future<List<GuardAudit>> audit() async => GuardAudit.list(await link.call('netguard.audit'));
+
   Future<void> _unlock(Json proof) async {
     _take(await link.call('netguard.unlock', proof));
     if (status!.manager && status!.ready) await _read();

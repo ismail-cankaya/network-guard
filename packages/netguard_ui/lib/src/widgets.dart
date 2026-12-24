@@ -212,6 +212,82 @@ class _SecretDialogState extends State<SecretDialog> {
   );
 }
 
+/// Yeni ebeveyn parolası; iki kez yazılır.
+class NewPasswordDialog extends StatefulWidget {
+  const NewPasswordDialog({super.key, required this.submit});
+  final Future<void> Function(String password) submit;
+
+  @override
+  State<NewPasswordDialog> createState() => _NewPasswordDialogState();
+}
+
+class _NewPasswordDialogState extends State<NewPasswordDialog> {
+  final _first = TextEditingController(), _second = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _first.dispose();
+    _second.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    if (_first.text.length < 4) return setState(() => _error = 'En az 4 karakter yazın');
+    if (_first.text != _second.text) return setState(() => _error = 'İki parola aynı değil');
+    setState(() => _busy = true);
+    try {
+      await widget.submit(_first.text);
+      if (mounted) Navigator.of(context).pop();
+    } on GuardException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Ebeveyn parolası'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, field) in [_first, _second].indexed) ...[
+          TextField(
+            controller: field,
+            autofocus: i == 0,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            maxLength: 128,
+            decoration: InputDecoration(
+              labelText: i == 0 ? 'Yeni parola' : 'Yeni parola (yeniden)',
+              counterText: '',
+              errorText: i == 1 ? _error : null,
+              errorMaxLines: 4,
+            ),
+            onChanged: (_) => setState(() => _error = null),
+            onSubmitted: i == 1 ? (_) => _submit() : null,
+          ),
+          const SizedBox(height: 12),
+        ],
+        const Text('Unutursanız Güvenlik ağını kaldırıp yeniden kurmanız gerekir; kurallar silinir.'),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
+      FilledButton(onPressed: _busy ? null : _submit, child: const Text('Kaydet')),
+    ],
+  );
+}
+
 /// Evet/hayır sorusu.
 Future<bool> guardConfirm(BuildContext context, {required String title, String? body, required String yes}) async =>
     await showDialog<bool>(

@@ -99,7 +99,9 @@ class GuardApp : Application() {
             !engine.engaged -> {
                 running?.close()
                 notifyProblem(null)
-                engine.setHealth(Health(true)) // istenen bir şey yok
+                // Kural yok; izin eksikse kuralı göndermeden önce bilinsin.
+                val ready = otherVpn || VpnService.prepare(this) == null
+                engine.setHealth(if (ready) Health(true) else Health(false, "vpn_permission"))
             }
             running != null -> report()
             // prepare() izin eskiden verilmişse öteki VPN'i kapatır: önce bakılır.

@@ -157,7 +157,8 @@ class Engine(
         synchronized(lock) {
             changed = h != health
             health = h
-            alert = !h.active && h.problem.isNotEmpty() && !alerted
+            // Kural yokken eksik izin yalnız durumda görünür.
+            alert = list.engaged && !h.active && h.problem.isNotEmpty() && !alerted
             alerted = !h.active && (alert || alerted)
         }
         // Başka bir VPN'in açılması ayrı söylenir; ötekiler "uygulanamıyor".
