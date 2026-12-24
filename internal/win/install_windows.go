@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -62,44 +63,88 @@ func Restore(dir string, log *slog.Logger) error {
 }
 
 // SecureDir klasörü açar ve yalnız sisteme bırakır. ProgramData'ya herkes klasör açabildiği için
-// başkasının önceden açtığı klasör silinir.
+// başkasının önceden açtığı klasör ya da başka yere giden bağlantı silinir.
 func SecureDir(dir string) error {
 	sd, err := windows.SecurityDescriptorFromString(dataSDDL)
 	if err != nil {
 		return err
 	}
-	if _, err := os.Lstat(dir); err == nil && !systemOwned(dir) {
-		if err := os.RemoveAll(dir); err != nil {
+	sa := &windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
+	name, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return err
+	}
+	for range 3 {
+		// İzinleriyle birlikte açılır: arada başkası içine dosya koyamaz.
+		err := windows.CreateDirectory(name, sa)
+		if err == nil {
+			return nil
+		} else if !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+			return err
+		}
+		ok, err := claimDir(name, sd)
+		if ok || err != nil && !errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+			return err
+		}
+		if err := os.RemoveAll(dir); err != nil { // bağlantının hedefine dokunmaz
 			return err
 		}
 	}
-	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
-		return err
+	return errors.New("klasörü başka bir program yeniden açıyor")
+}
+
+// claimDir var olan klasör sisteminse izinlerini yazar; değilse ya da bağlantıysa false. Denetim ve
+// yazma aynı tanıtıcıyla yapılır, bağlantı izlenmez: arada klasör değiştirilemez.
+func claimDir(name *uint16, sd *windows.SECURITY_DESCRIPTOR) (bool, error) {
+	const flags = windows.FILE_FLAG_BACKUP_SEMANTICS | windows.FILE_FLAG_OPEN_REPARSE_POINT
+	const share = windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE
+	h, err := windows.CreateFile(name, windows.READ_CONTROL|windows.WRITE_DAC|windows.WRITE_OWNER|windows.FILE_READ_ATTRIBUTES,
+		share, nil, windows.OPEN_EXISTING, flags, 0)
+	if errors.Is(err, windows.ERROR_ACCESS_DENIED) { // sahibi bizi dışarıda bırakmış: bizim değil
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	defer windows.CloseHandle(h)
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
+		return false, err
+	}
+	if !plainDir(info.FileAttributes) {
+		return false, nil
+	}
+	have, err := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		return false, err
+	}
+	o, _, err := have.Owner()
+	if err != nil {
+		return false, err
+	}
+	if !o.IsWellKnown(windows.WinLocalSystemSid) && !o.IsWellKnown(windows.WinBuiltinAdministratorsSid) {
+		return false, nil
 	}
 	owner, _, err := sd.Owner()
 	if err != nil {
-		return err
+		return false, err
 	}
 	dacl, _, err := sd.DACL()
 	if err != nil {
-		return err
+		return false, err
 	}
-	return windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT,
+	err = windows.SetSecurityInfo(h, windows.SE_FILE_OBJECT,
 		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
 		owner, nil, dacl, nil)
+	return err == nil, err
 }
 
-func systemOwned(dir string) bool {
-	sd, err := windows.GetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
-	if err != nil {
-		return false
-	}
-	o, _, err := sd.Owner()
-	return err == nil && (o.IsWellKnown(windows.WinLocalSystemSid) || o.IsWellKnown(windows.WinBuiltinAdministratorsSid))
+// plainDir: gerçek klasör; dosya ya da başka yere giden bağlantı değil.
+func plainDir(attrs uint32) bool {
+	return attrs&windows.FILE_ATTRIBUTE_DIRECTORY != 0 && attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT == 0
 }
 
 // Install programı yerine koyar, hizmeti kurar ve başlatır. Kuruluysa günceller, kurallar kalır.
-// Başlayamazsa internet olağan hâline döner; yeni kurulum tümüyle geri alınır.
+// Yapılamazsa yeni kurulum tümüyle geri alınır; güncellemede eski sürüm yeniden çalıştırılır.
 func Install(version string, log *slog.Logger) (err error) {
 	if !Elevated() {
 		return ErrNotAdmin
@@ -122,6 +167,8 @@ func Install(version string, log *slog.Logger) (err error) {
 	if fresh && !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
 		return err
 	}
+	exe := filepath.Join(prog, exeName)
+	undo := func() error { return nil }
 	if fresh {
 		defer func() {
 			if err != nil {
@@ -130,6 +177,11 @@ func Install(version string, log *slog.Logger) (err error) {
 		}()
 	} else {
 		defer s.Close()
+		defer func() {
+			if err != nil { // hangi adımda olursa olsun bilgisayar korumasız kalmaz
+				err = errors.Join(err, rollback(s, data, undo, log))
+			}
+		}()
 		if err := stop(s); err != nil {
 			return err
 		}
@@ -140,9 +192,7 @@ func Install(version string, log *slog.Logger) (err error) {
 	if err := os.MkdirAll(prog, 0o755); err != nil {
 		return err
 	}
-	exe := filepath.Join(prog, exeName)
-	undo, err := replaceExe(exe)
-	if err != nil {
+	if undo, err = replaceExe(exe); err != nil {
 		return fmt.Errorf("program kopyalanamadı: %w", err)
 	}
 	if fresh {
@@ -159,20 +209,27 @@ func Install(version string, log *slog.Logger) (err error) {
 	} else if err != nil {
 		return err
 	}
+	if err := start(s); err != nil {
+		return fmt.Errorf("hizmet başlamadı: %w", err)
+	}
+	// Sürüm en son yazılır: güncelleme geri alınırsa kayıtta eskisi kalır.
 	if err := register(prog, exe, version); err != nil {
 		return err
 	}
-	if err := start(s); err != nil {
-		if !fresh { // eski sürüm çalışıyordu: ona dönülür
-			_ = stop(s)
-			_ = Restore(data, log)
-			if undo() == nil {
-				_ = start(s)
-			}
-		}
-		return fmt.Errorf("hizmet başlamadı: %w", err)
-	}
 	_ = os.Remove(exe + ".old")
+	return nil
+}
+
+// rollback yarıda kalan güncellemeden eski sürüme döner.
+func rollback(s *mgr.Service, data string, undo func() error, log *slog.Logger) error {
+	_ = stop(s)
+	_ = Restore(data, log)
+	if err := undo(); err != nil {
+		return fmt.Errorf("eski sürüm geri konamadı: %w", err)
+	}
+	if err := start(s); err != nil {
+		return fmt.Errorf("eski sürüm başlatılamadı: %w", err)
+	}
 	return nil
 }
 
@@ -191,24 +248,24 @@ func setRecovery(s *mgr.Service, exe string) error {
 	return s.SetRecoveryActionsOnNonCrashFailures(true)
 }
 
-// replaceExe çalışan programı exe'ye kopyalar; undo eskisini geri koyar.
+// replaceExe çalışan programı exe'ye kopyalar; undo eskisini geri koyar. Hata dönse de undo geçerlidir.
 func replaceExe(exe string) (undo func() error, err error) {
+	undo = func() error { return nil }
 	self, err := os.Executable()
 	if err != nil {
-		return nil, err
+		return undo, err
 	}
-	undo = func() error { return errors.New("eski sürüm yok") }
 	if strings.EqualFold(filepath.Clean(self), exe) {
 		return undo, nil
 	}
 	tmp, old := exe+".new", exe+".old"
 	if err := copyFile(self, tmp); err != nil {
-		return nil, err
+		return undo, err
 	}
 	if err := os.Rename(exe, old); err == nil {
 		undo = func() error { return os.Rename(old, exe) }
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+		return undo, err
 	}
 	return undo, os.Rename(tmp, exe)
 }
