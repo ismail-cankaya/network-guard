@@ -45,6 +45,14 @@ Hizmetin kendisi ve komut satırı.
 ### `cmd/netguard-testengine`
 Motorun çekirdeği, sisteme dokunmadan, bir TCP adresinde. Köprünün ve ekranların testleri bunu kullanır.
 
+### `android/core`
+Go motorunun Kotlin karşılığı, Android'siz: `Rules.kt`, `Domain.kt` (`internal/rules`), `Engine.kt` (`internal/core`), `Dns.kt`, `Resolver.kt` (`internal/dns`). `Packets.kt` sanal ağ kartının paketlerini çözer ve yanıt paketini kurar.
+
+### `android/app`
+- `GuardApp.kt`: motorun tek örneği; `sync` VPN'i istenen duruma getirir, başka VPN'leri ve Özel DNS'i izler.
+- `GuardVpnService.kt`: kart, okuma ve 32 iş parçacıklı yanıtlama. Kural değişince kart yenilenir (DNS önbelleği boşalır).
+- `BridgeService.kt` köprü, `SetupActivity.kt` VPN izni.
+
 ### `packages/netguard_ui`
 - `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler).
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.

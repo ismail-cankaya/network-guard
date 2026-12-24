@@ -41,6 +41,9 @@ String problemText(String? problem) => switch (problem) {
   'port' => 'Kurallar uygulanamıyor: başka bir program bu cihazın DNS kapısını kullanıyor. İnternet açık.',
   'redirect' => 'Kurallar uygulanamıyor: sistem site sorgularını Güvenlik ağına yollamıyor. İnternet açık.',
   'direct_dns' => 'Kurallar uygulanıyor, ama bazı programlar başka bir DNS sunucusuyla kuralları aşabilir.',
+  'vpn' => 'Kurallar uygulanmıyor: telefonda başka bir VPN açık. O kapanınca kurallar yeniden başlar.',
+  'vpn_permission' => 'Kurallar uygulanmıyor: telefonda Güvenlik ağına VPN izni verilmeli. İnternet açık.',
+  'private_dns' => 'Kurallar uygulanmıyor: telefonun ayarlarında elle yazılmış bir Özel DNS var. Ayarlar → Ağ → Özel DNS’i “Otomatik” ya da “Kapalı” yapın.',
   'browsers' => 'Kurallar uygulanıyor, ama tarayıcıların kendi DNS’i kapatılamadı; tarayıcı kuralları aşabilir.',
   _ => 'Kurallar uygulanamıyor. İnternet açık.',
 };

@@ -22,6 +22,8 @@ Yerel kanaldan UTF-8 JSON, satır başına bir mesaj, en çok 1 MiB. Windows'ta 
 | `proof` | Köprü parolayı ya da parmak izini doğruladı |
 | `bridge` | Köprünün kendi isteği |
 
+Android'de aynı zarf Binder ile taşınır: `io.networkguard.engine.BRIDGE` hizmeti, tanıtıcı `io.networkguard.engine.Bridge`. İşlem 1: istek zarfı (UTF-8 baytlar) → yanıt zarfı. İşlem 2: olayların yollanacağı Binder; olaylar ona işlem 1 olarak tek yönlü gelir. Yalnız aynı anahtarla imzalı uygulama kullanabilir ([ADR-0021](../docs/adr/0021-android-bridge.md)).
+
 ## Sürüm
 
 Köprü bağlanınca `netguard.hello` yollar; yanıtta `contract`, `minContract`, `engine`, `platform`, `features` vardır. Köprünün sürümü `minContract`–`contract` aralığında değilse kurallar olduğu gibi çalışır, ekranda "güncelle" yazar. `v` aralık dışındaysa her istek `update_required` alır.
@@ -99,7 +101,7 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 | Olay | `data` |
 |---|---|
 | `netguard.changed` | `{}`; durum ya da liste değişti |
-| `netguard.alert` | `what`; yöneticilere bildirilir. `inactive`: motor çalışıyor ama kurallar uygulanamıyor. Bilinmeyen değer genel metinle gösterilir |
+| `netguard.alert` | `what`; yöneticilere bildirilir. `inactive`: motor çalışıyor ama kurallar uygulanamıyor. `vpn`: Android'de başka bir VPN açıldı. Bilinmeyen değer genel metinle gösterilir |
 
 ## `health.problem`
 
@@ -110,5 +112,8 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 | `redirect` | Sistem sorguları motora yollamıyor; kurallar uygulanmıyor, internet açık |
 | `direct_dns` | Kurallar uygulanıyor, ama programların doğrudan DNS'i kapatılamadı |
 | `browsers` | Kurallar uygulanıyor, ama tarayıcı ilkeleri yazılamadı |
+| `vpn` | Android: başka bir VPN açık; kurallar uygulanmıyor |
+| `vpn_permission` | Android: VPN izni verilmemiş; kurallar uygulanmıyor |
+| `private_dns` | Android: elle yazılmış Özel DNS kuralları aşıyor |
 
 Bilinmeyen değer "uygulanamıyor" diye gösterilir. "Serbest" kipinde `active` doğrudur: istenen bir şey yoktur.

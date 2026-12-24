@@ -23,3 +23,5 @@ Dizin `index.sh` ile üretilir.
 | [0017](0017-bypass-protection.md) | Şifreli DNS ve VPN önlemleri |
 | [0018](0018-backup-manager.md) | Yedek yönetici |
 | [0019](0019-shared-rules-and-waiting-changes.md) | Ortak kurallar ve bekleyen değişiklikler telefonda tutulur |
+| [0020](0020-android-engine.md) | Android motoru yalnız DNS'i alan yerel bir VPN'dir |
+| [0021](0021-android-bridge.md) | Android'de köprü, aynı imzayı isteyen bir Binder'dır |

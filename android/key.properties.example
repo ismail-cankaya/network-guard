@@ -1,0 +1,5 @@
+# Uzaktan kontrolün mobile-app/android/key.properties dosyasıyla aynı değerler. Kopyası depoya girmez.
+storeFile=
+storePassword=
+keyAlias=
+keyPassword=

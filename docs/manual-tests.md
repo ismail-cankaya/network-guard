@@ -52,3 +52,19 @@ Uzaktan kontrol 5.7.2 ile.
 - [ ] Değişiklik beklerken uygulamayı tümüyle kapatıp açma
 - [ ] İkinci telefonu yedek yapma, kural değiştirme, birinci telefon kapalıyken görevi devralma
 - [ ] Durdu bildirimi iki telefona da geliyor
+
+## 0.7 — Android motoru
+
+Kurma: [android-setup.md](android-setup.md). Uzaktan kontrol 5.7.3 ile.
+
+- [ ] İmzalı iki APK'nın birbirine bağlanması; başka anahtarla imzalanmış olanın bağlanamaması
+- [ ] VPN izni, durum çubuğunda anahtar simgesi, yasaklı sitenin Chrome'da ve bir uygulamada açılmaması
+- [ ] Wi-Fi ve mobil veri arasında geçiş, uçak kipi, yalnız IPv6 ağ
+- [ ] Yeniden başlatınca ve uygulama güncellenince kendiliğinden açılması
+- [ ] Başka bir VPN (Tailscale) açma: motor duruyor, yöneticiye bildirim; kapatınca kendiliğinden dönüyor
+- [ ] Özel DNS'e elle bir sunucu yazma: sayfada uyarı
+- [ ] Chrome'da "güvenli DNS" elle Google ya da Cloudflare: yasaklı site açılmıyor
+- [ ] Serbest'te VPN kapanıyor
+- [ ] Bir günlük pil kullanımı; üreticinin pil tasarrufu hizmeti durduruyor mu (Samsung, Xiaomi)
+- [ ] WhatsApp, banka uygulaması, Android Auto, ekran yansıtma olağan çalışıyor
+- [ ] Kaldırınca internet açık, yöneticiye bildirim
