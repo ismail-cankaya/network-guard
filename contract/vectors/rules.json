@@ -1,5 +1,5 @@
 {
-  "about": "Liste, an ve sorulan adlar; reason boşsa site açık. now cihazın yerel saatidir.",
+  "about": "Liste, an ve sorulan adlar; reason boşsa site açık. now cihazın yerel saatidir ve burada yerel saat UTC sayılır; people cihazı o an kullananlar.",
   "cases": [
     {
       "name": "liste yokken her şey açık",
@@ -39,6 +39,252 @@
         {"name": "yazici.local", "block": false, "reason": "system"},
         {"name": "modem", "block": false, "reason": "system"},
         {"name": "1.0.168.192.in-addr.arpa", "block": false, "reason": "system"}
+      ]
+    },
+    {
+      "name": "yalnız izinliler",
+      "list": {"seq": 1, "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow", "with": ["cdn.net"]}, {"site": "oyun.com", "action": "block"}]},
+      "now": "2026-01-05T12:00:00",
+      "ask": [
+        {"name": "okul.com", "block": false, "reason": "site", "rule": "okul.com"},
+        {"name": "x.cdn.net", "block": false, "reason": "site", "rule": "okul.com"},
+        {"name": "oyun.com", "block": true, "reason": "site", "rule": "oyun.com"},
+        {"name": "example.com", "block": true, "reason": "allowlist"},
+        {"name": "time.windows.com", "block": false, "reason": "system"}
+      ]
+    },
+    {
+      "name": "aynı satırda yasak kazanır",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "a.google.com", "action": "allow"}, {"site": "google.com", "action": "block"}]},
+      "now": "2026-01-05T12:00:00",
+      "ask": [
+        {"name": "a.google.com", "block": true, "reason": "site", "rule": "google.com"}
+      ]
+    },
+    {
+      "name": "gece kapalı: pazartesi başlar",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}]},
+      "now": "2026-01-05T22:00:00",
+      "ask": [
+        {"name": "example.com", "block": true, "reason": "schedule", "rule": "gece"},
+        {"name": "time.windows.com", "block": false, "reason": "system"}
+      ]
+    },
+    {
+      "name": "gece kapalı: başlamadan önce",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}]},
+      "now": "2026-01-05T21:59:59",
+      "ask": [
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "gece kapalı: cumanın gecesi cumartesi sabahına taşar",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}]},
+      "now": "2026-01-10T06:59:59",
+      "ask": [
+        {"name": "example.com", "block": true, "reason": "schedule", "rule": "gece"}
+      ]
+    },
+    {
+      "name": "gece kapalı: bitince açılır",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}]},
+      "now": "2026-01-10T07:00:00",
+      "ask": [
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "gece kapalı: pazar gecesi listede değil",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}]},
+      "now": "2026-01-05T06:00:00",
+      "ask": [
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "gece kapalı: izinli site de kapanır",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "okul.com", "action": "allow"}], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}]},
+      "now": "2026-01-05T23:00:00",
+      "ask": [
+        {"name": "okul.com", "block": true, "reason": "schedule", "rule": "gece"}
+      ]
+    },
+    {
+      "name": "saatinde açılan site",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}], "schedules": [{"id": "aksam", "days": [1], "from": "18:00", "to": "20:00", "action": "allow", "sites": ["youtube.com"]}]},
+      "now": "2026-01-05T19:00:00",
+      "ask": [
+        {"name": "m.youtube.com", "block": false, "reason": "schedule", "rule": "aksam"}
+      ]
+    },
+    {
+      "name": "saati dışında kapalı kalır",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}], "schedules": [{"id": "aksam", "days": [1], "from": "18:00", "to": "20:00", "action": "allow", "sites": ["youtube.com"]}]},
+      "now": "2026-01-05T20:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "site", "rule": "youtube.com"}
+      ]
+    },
+    {
+      "name": "saatinde kapanan site",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "ders", "days": [1], "from": "09:00", "to": "12:00", "action": "block", "sites": ["oyun.com"]}]},
+      "now": "2026-01-05T09:00:00",
+      "ask": [
+        {"name": "oyun.com", "block": true, "reason": "schedule", "rule": "ders"},
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "saat kurallarında yasak kazanır",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "aksam", "days": [1], "from": "08:00", "to": "20:00", "action": "allow", "sites": ["youtube.com"]}, {"id": "ders", "days": [1], "from": "09:00", "to": "12:00", "action": "block", "sites": ["youtube.com"]}]},
+      "now": "2026-01-05T10:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "schedule", "rule": "ders"}
+      ]
+    },
+    {
+      "name": "tam gün",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "pazar", "days": [7], "from": "00:00", "to": "00:00", "action": "closed"}]},
+      "now": "2026-01-04T23:59:00",
+      "ask": [
+        {"name": "example.com", "block": true, "reason": "schedule", "rule": "pazar"}
+      ]
+    },
+    {
+      "name": "tam gün biter",
+      "list": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "pazar", "days": [7], "from": "00:00", "to": "00:00", "action": "closed"}]},
+      "now": "2026-01-05T00:00:00",
+      "ask": [
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "serbest kipte saat de uygulanmaz",
+      "list": {"seq": 1, "mode": "free", "sites": [{"site": "youtube.com", "action": "block"}], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}], "passes": [{"id": "p", "action": "block", "from": "2026-01-05T22:00:00Z", "until": "2026-01-05T23:30:00Z"}]},
+      "now": "2026-01-05T23:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": false}
+      ]
+    },
+    {
+      "name": "süreli izin geceyi de geçer",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "22:00", "to": "07:00", "action": "closed"}], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T22:30:00Z", "until": "2026-01-05T23:30:00Z"}]},
+      "now": "2026-01-05T23:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": false, "reason": "pass", "rule": "p"}
+      ]
+    },
+    {
+      "name": "süreli izin yalnız seçilen siteye",
+      "list": {"seq": 1, "mode": "closed", "sites": [], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T22:30:00Z", "until": "2026-01-05T23:30:00Z", "sites": ["youtube.com"]}]},
+      "now": "2026-01-05T23:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": false, "reason": "pass", "rule": "p"},
+        {"name": "example.com", "block": true, "reason": "closed"}
+      ]
+    },
+    {
+      "name": "süresi dolan izin",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T22:30:00Z", "until": "2026-01-05T23:00:00Z"}]},
+      "now": "2026-01-05T23:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "site", "rule": "youtube.com"}
+      ]
+    },
+    {
+      "name": "saati geri almak izni uzatmaz",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T22:30:00Z", "until": "2026-01-05T23:30:00Z"}]},
+      "now": "2026-01-05T12:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "site", "rule": "youtube.com"}
+      ]
+    },
+    {
+      "name": "süreli yasak izni yener",
+      "list": {"seq": 1, "mode": "list", "sites": [], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T22:30:00Z", "until": "2026-01-05T23:30:00Z"}, {"id": "q", "action": "block", "from": "2026-01-05T22:30:00Z", "until": "2026-01-05T23:30:00Z", "sites": ["youtube.com"]}]},
+      "now": "2026-01-05T23:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "pass", "rule": "q"},
+        {"name": "example.com", "block": false, "reason": "pass", "rule": "p"}
+      ]
+    },
+    {
+      "name": "çocuk profili: kişinin kuralı herkesinkinden önce",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["kid:1", "account:2"],
+      "ask": [
+        {"name": "okul.com", "block": false, "reason": "site", "rule": "okul.com"},
+        {"name": "youtube.com", "block": true, "reason": "site", "rule": "youtube.com"},
+        {"name": "example.com", "block": true, "reason": "allowlist"}
+      ]
+    },
+    {
+      "name": "yetişkin profili serbest",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}], "schedules": [{"id": "gece", "days": [1, 2, 3, 4, 5], "from": "00:00", "to": "00:00", "action": "closed"}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["account:2"],
+      "ask": [
+        {"name": "youtube.com", "block": false},
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "kipi olmayan profil cihazın kipini kullanır",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["account:3"],
+      "ask": [
+        {"name": "youtube.com", "block": false, "reason": "site", "rule": "youtube.com"},
+        {"name": "okul.com", "block": true, "reason": "site", "rule": "okul.com"},
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "kişi bilinmiyorsa herkesin kuralları",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["account:9"],
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "site", "rule": "youtube.com"},
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "cihaz serbestse profil de uygulanmaz",
+      "list": {"seq": 1, "mode": "free", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["kid:1"],
+      "ask": [
+        {"name": "example.com", "block": false}
+      ]
+    },
+    {
+      "name": "saat yalnız o kişiye",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}], "schedules": [{"id": "s", "days": [1], "from": "10:00", "to": "13:00", "action": "closed", "profile": "g"}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["kid:1"],
+      "ask": [
+        {"name": "okul.com", "block": false, "reason": "site", "rule": "okul.com"}
+      ]
+    },
+    {
+      "name": "saat o kişide geçerli",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}], "schedules": [{"id": "s", "days": [1], "from": "10:00", "to": "13:00", "action": "closed", "profile": "g"}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["account:3"],
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "schedule", "rule": "s"}
+      ]
+    },
+    {
+      "name": "süreli izin yalnız o kişiye",
+      "list": {"seq": 1, "mode": "list", "sites": [{"site": "youtube.com", "action": "block"}, {"site": "okul.com", "action": "block"}], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1", "mode": "allowlist", "sites": [{"site": "okul.com", "action": "allow"}, {"site": "oyun.com", "action": "block"}]}, {"id": "y", "name": "Yetişkin", "link": "account:2", "mode": "free"}, {"id": "g", "name": "Genç", "link": "account:3", "sites": [{"site": "youtube.com", "action": "allow"}]}], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T11:30:00Z", "until": "2026-01-05T12:30:00Z", "profile": "g"}]},
+      "now": "2026-01-05T12:00:00",
+      "people": ["kid:1"],
+      "ask": [
+        {"name": "example.com", "block": true, "reason": "allowlist"}
       ]
     }
   ]

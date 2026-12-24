@@ -15,14 +15,15 @@ Zarf, metot adları, hata kodları; `vectors` ve `data` programın içine gömü
 ### `internal/rules`
 - `Normalize`: yazılan adresi sade alan adına çevirir. Türkçe harfli adlar punycode olur; "İ" önce "i" yapılır.
 - `Parse`: listeyi çözer ve denetler. Bilinmeyen alan `ErrNewer`.
-- `List.Decide`: karar. Saat dışarıdan verilir.
+- `List.Decide`: karar. Saat ve ekrandaki kişi dışarıdan verilir.
+- `timed.go`: saat kuralları, süreli izin (`Stamp` motorun saatini yazar), profiller.
 
 ### `internal/dns`
 - `ParseQuestion`, `Reply`: yalnız soru bölümü okunur. Etiketin içinde nokta olan ad reddedilir, yoksa başka bir ada benzetilebilirdi.
 - `Server`: UDP ve TCP. Aynı anda en çok 512 sorgu; fazlası düşer, istemci yeniden sorar.
 
 ### `internal/core`
-- Dosyalar: `rules.json`, `managers.json`, `blocked.json`. Yazma geçici dosya ve yeniden adlandırmayla yapılır. Bozuk dosya `.bad` olur, motor boş listeyle açılır ve yönetici bunu görür.
+- Dosyalar: `rules.json`, `managers.json`, `people.json`, `blocked.json`. Yazma geçici dosya ve yeniden adlandırmayla yapılır. Bozuk dosya `.bad` olur, motor boş listeyle açılır ve yönetici bunu görür.
 - `Engine.Serve`: köprü bağlantısı. Köprü okumazsa olaylar düşer, motor beklemez.
 
 ### `internal/enforce`
@@ -46,5 +47,5 @@ Motorun çekirdeği, sisteme dokunmadan, bir TCP adresinde. Köprünün ve ekran
 ### `packages/netguard_ui`
 - `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler).
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.
-- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `log.dart` kayıt, `managers.dart` yönetici.
+- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici.
 - Testler: `controller_test` gerçek motor çekirdeğine, `view_test` sahte bir cihaza karşı. `shots_test` ekran görüntüsü üretir.

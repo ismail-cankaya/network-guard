@@ -34,9 +34,11 @@ Köprü bağlanınca `netguard.hello` yollar; yanıtta `contract`, `minContract`
 |---|---|---|
 | `netguard.hello` | köprü | → sürümler ve `features` |
 | `netguard.devices` | köprü | `paired:[{id,name}]` → `managers:[id]`. Eşleşmesi kalkan yönetici listeden çıkar |
+| `netguard.person` | köprü | `people:[{id,name,kid}]`, `current:[id]` → `{}`. Cihazı kullanabilenler ve o an kullananlar; `features` içinde `person` varsa yollanır |
 | `netguard.status` | herkes | → `engine`, `platform`, `features`, `hasManager`, `health{active,problem}`; yalnız yöneticiye `role`, `seq`, `applied`, `rulesLost` |
-| `netguard.rules.get` | yönetici, kanıtla | → `list`, `applied`, `health` |
+| `netguard.rules.get` | yönetici, kanıtla | → `list`, `applied`, `health`, `people`, varsa o an geçerli `profile` |
 | `netguard.rules.put` | yönetici, kanıtla | `list` → aynı yanıt |
+| `netguard.check` | yönetici, kanıtla | `site` → `site`, `block`, `reason`, `rule` |
 | `netguard.log.get` | yönetici, kanıtla | → `entries:[{site,reason,count,at}]`, `keepHours` |
 | `netguard.log.clear` | yönetici, kanıtla | → `{}` |
 | `netguard.managers.get` | yönetici ya da cihazın başı, kanıtla | → `managers:[{id,name,role,since}]`, `paired:[{id,name}]` (köprünün son bildirdiği eşli cihazlar) |
@@ -54,8 +56,23 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 ```
 
 - `seq` cihazdakinden büyük olmalıdır, yoksa `stale` ve cihazdaki `seq` döner. Yönetici listeyi yeniden okur, değişikliğini onun üstüne yapar.
-- `mode`: `free` serbest · `list` yasaklılar kapalı · `closed` siteler kapalı.
+- `mode`: `free` serbest · `list` yasaklılar kapalı · `allowlist` yalnız izinliler açık · `closed` siteler kapalı.
+- `action`: `block` ya da `allow`.
 - Site kuralı alt adları da kapsar. En çok 2000 site, sitede en çok 50 `with`.
+
+İsteğe bağlı bölümler; sıra ve anlam: [ADR-0004](../docs/adr/0004-rule-priority.md), [0014](../docs/adr/0014-schedules-and-passes.md), [0015](../docs/adr/0015-profiles.md).
+
+```json
+"schedules":[{"id":"…","name":"Uyku","days":[1,2,3,4,5],"from":"22:00","to":"07:00","action":"closed","sites":[],"profile":""}],
+"passes":[{"id":"…","action":"allow","sites":["youtube.com"],"minutes":30}],
+"profiles":[{"id":"…","name":"Çocuk","link":"kid:…","mode":"allowlist","sites":[{"site":"okul.com","action":"allow"}]}]
+```
+
+- `schedules` en çok 100: günler 1 pazartesi – 7 pazar; `action` `closed` ise `sites` boştur, `block` ya da `allow` ise gerekir.
+- `passes` en çok 100: `sites` boşsa bütün siteler; `minutes` 1–1440. Motor yerine `from` ve `until` (UTC) yazar, süresi dolanı atar; yeni listede damgalı kayıt olduğu gibi geri yollanır.
+- `profiles` en çok 20: `link` bir kişide bir kez; `mode` yoksa cihazınki.
+
+`reason`: boş (kural yok) · `system` · `site` · `closed` · `allowlist` · `schedule` · `pass`. `rule` sitenin adı ya da kuralın kimliğidir.
 
 ## Hata kodları
 

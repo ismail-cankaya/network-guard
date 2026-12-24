@@ -33,6 +33,8 @@ var Data embed.FS
 const (
 	MethodHello          = "netguard.hello"
 	MethodDevices        = "netguard.devices"
+	MethodPerson         = "netguard.person"
+	MethodCheck          = "netguard.check"
 	MethodStatus         = "netguard.status"
 	MethodRulesGet       = "netguard.rules.get"
 	MethodRulesPut       = "netguard.rules.put"

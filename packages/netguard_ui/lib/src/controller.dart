@@ -37,6 +37,10 @@ class GuardController extends ChangeNotifier {
 
   GuardList? _list; // cihazdaki
   GuardHealth? _health;
+
+  /// Cihazdaki kişiler ve o an geçerli profil.
+  List<GuardPerson> people = const [];
+  String? profile;
   final _pending = <GuardEdit>[];
   bool _sending = false;
 
@@ -92,6 +96,8 @@ class GuardController extends ChangeNotifier {
   void _rules(Json m) {
     _list = GuardList((m['list'] as Map).cast<String, Object?>());
     _health = GuardHealth.of(m['health']);
+    people = [for (final x in m['people'] as List? ?? const []) GuardPerson((x as Map).cast<String, Object?>())];
+    profile = m['profile'] as String?;
     _changed();
   }
 
@@ -141,6 +147,15 @@ class GuardController extends ChangeNotifier {
     await flush();
   }
 
+  /// Kayıttaki [site]'ye izin verir: o anki kişinin kendi "Yalnız izinliler" kipi varsa onun
+  /// profiline, yoksa herkesin listesine.
+  Future<void> allow(String site) {
+    final l = list!, allowed = GuardSite(site, block: false);
+    final p = l.profiles.where((p) => p.id == profile && p.mode == GuardMode.allowlist).firstOrNull;
+    if (p == null) return edit(GuardEdit.site(allowed));
+    return edit(GuardEdit.profile(p.withSites([...p.sites.where((s) => s.site != site), allowed])));
+  }
+
   /// Bekleyenleri cihazdaki listenin üstüne koyup yollar.
   Future<void> flush() async {
     if (_sending || _list == null) return;
@@ -167,6 +182,8 @@ class GuardController extends ChangeNotifier {
       _changed();
     }
   }
+
+  Future<GuardCheck> check(String site) async => GuardCheck(await link.call('netguard.check', {'site': site}));
 
   Future<List<GuardLogEntry>> log() async => [
     for (final x in (await link.call('netguard.log.get'))['entries'] as List? ?? const [])

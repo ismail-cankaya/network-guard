@@ -33,10 +33,11 @@ func TestDomains(t *testing.T) {
 func TestDecide(t *testing.T) {
 	var v struct {
 		Cases []struct {
-			Name string
-			List json.RawMessage
-			Now  string
-			Ask  []struct {
+			Name   string
+			List   json.RawMessage
+			Now    string
+			People []string
+			Ask    []struct {
 				Name, Reason, Rule string
 				Block              bool
 			}
@@ -49,12 +50,12 @@ func TestDecide(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			now, err := time.ParseInLocation("2006-01-02T15:04:05", c.Now, time.Local)
+			now, err := time.ParseInLocation("2006-01-02T15:04:05", c.Now, time.UTC)
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, a := range c.Ask {
-				if d := l.Decide(now, a.Name); d != (Decision{a.Block, a.Reason, a.Rule}) {
+				if d := l.Decide(now, c.People, a.Name); d != (Decision{a.Block, a.Reason, a.Rule}) {
 					t.Errorf("%s: %+v, beklenen %+v", a.Name, d, a)
 				}
 			}

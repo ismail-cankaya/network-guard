@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'check.dart';
 import 'controller.dart';
 import 'link.dart';
 import 'managers.dart';
 import 'model.dart';
+import 'passes.dart';
+import 'profiles.dart';
+import 'schedules.dart';
 import 'log.dart';
 import 'sites.dart';
 import 'texts.dart';
@@ -237,9 +241,22 @@ class _GuardViewState extends State<GuardView> {
           ),
         ],
       ),
+      if (s.features.contains('passes')) PassesGroup(controller: c, onRun: _run),
       SitesView(controller: c, onRun: _run),
+      if (s.features.contains('schedules')) SchedulesGroup(controller: c, onRun: _run),
+      if (s.features.contains('profiles')) ProfilesGroup(controller: c, onRun: _run),
       Group(
         children: [
+          if (s.features.contains('check'))
+            GuardRow(
+              icon: Icons.help_outline,
+              title: 'Site neden kapalı?',
+              subtitle: 'Bir adresin şu anki durumu ve nedeni',
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (_) => CheckDialog(controller: c),
+              ),
+            ),
           if (s.features.contains('log'))
             GuardRow(
               icon: Icons.history,

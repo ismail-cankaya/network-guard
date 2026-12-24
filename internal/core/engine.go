@@ -20,15 +20,17 @@ const (
 	fileRules    = "rules.json"
 	fileManagers = "managers.json"
 	fileLog      = "blocked.json"
+	filePeople   = "people.json"
 
 	// RoleManager, kuralları gönderen cihazdır.
 	RoleManager = "manager"
 
 	saveLogEvery = time.Minute
+	maxPeople    = 200
 )
 
 // Features, motorun bildikleridir; ekran yalnız bunları gösterir.
-var Features = []string{"sites", "log"}
+var Features = []string{"sites", "log", "allowlist", "schedules", "passes", "profiles", "person", "check"}
 
 // Manager, kuralları değiştirebilen eşli cihazdır.
 type Manager struct {
@@ -36,6 +38,20 @@ type Manager struct {
 	Name  string    `json:"name"`
 	Role  string    `json:"role"`
 	Since time.Time `json:"since"`
+}
+
+// Person, cihazı kullanabilen kişidir (Windows hesabı ya da çocuk profili).
+type Person struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kid  bool   `json:"kid,omitempty"`
+}
+
+// people, köprünün son bildirdikleridir. Dosyada da durur: motor köprüden önce açılınca son kişinin
+// kuralları geçerli olsun.
+type people struct {
+	List    []Person `json:"people"`
+	Current []string `json:"current"`
 }
 
 // Health, kuralların şu an gerçekten uygulanıp uygulanmadığıdır.
@@ -65,6 +81,7 @@ type Engine struct {
 	list     rules.List
 	managers []Manager
 	paired   []managerParams // köprünün son bildirdiği eşli cihazlar
+	people   people
 	log      blockLog
 	logDirty bool
 	health   Health
@@ -109,6 +126,9 @@ func Open(o Options) (*Engine, error) {
 	if _, err = e.f.load(fileLog, &e.log); err != nil {
 		return nil, err
 	}
+	if _, err = e.f.load(filePeople, &e.people); err != nil {
+		return nil, err
+	}
 	e.log.prune(o.Now())
 	return e, nil
 }
@@ -150,7 +170,7 @@ func (e *Engine) Blocked(name string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := e.o.Now()
-	d := e.list.Decide(now, name)
+	d := e.list.Decide(now, e.people.Current, name)
 	if d.Block {
 		e.log.add(name, d.Reason, now)
 		e.logDirty = true
@@ -251,15 +271,19 @@ func (e *Engine) dispatch(m contract.Message) (any, error) {
 	switch m.Method {
 	case contract.MethodDevices:
 		return e.devices(from, m.Params)
+	case contract.MethodPerson:
+		return e.person(from, m.Params)
 	case contract.MethodStatus:
 		return e.status(from), nil
-	case contract.MethodRulesGet, contract.MethodLogGet, contract.MethodLogClear, contract.MethodRulesPut:
+	case contract.MethodRulesGet, contract.MethodLogGet, contract.MethodLogClear, contract.MethodRulesPut, contract.MethodCheck:
 		if err := e.manager(from); err != nil {
 			return nil, err
 		}
 		switch m.Method {
 		case contract.MethodRulesGet:
 			return e.rulesResult(), nil
+		case contract.MethodCheck:
+			return e.check(m.Params)
 		case contract.MethodRulesPut:
 			return e.put(m.Params)
 		case contract.MethodLogClear:
@@ -326,7 +350,12 @@ func (e *Engine) status(from contract.From) any {
 func (e *Engine) rulesResult() any {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return map[string]any{"list": e.list, "applied": e.health.Active, "health": e.health}
+	res := map[string]any{"list": e.list, "applied": e.health.Active, "health": e.health,
+		"people": append([]Person{}, e.people.List...)}
+	if p := e.list.Active(e.people.Current); p != nil {
+		res["profile"] = p.ID
+	}
+	return res
 }
 
 func (e *Engine) put(raw json.RawMessage) (any, error) {
@@ -342,6 +371,7 @@ func (e *Engine) put(raw json.RawMessage) (any, error) {
 	} else if err != nil {
 		return nil, fail(contract.CodeInvalid, err.Error())
 	}
+	l.Stamp(e.o.Now())
 	e.mu.Lock()
 	if l.Seq <= e.list.Seq {
 		cur := e.list.Seq
@@ -360,6 +390,51 @@ func (e *Engine) put(raw json.RawMessage) (any, error) {
 	e.o.RulesChanged()
 	e.changed()
 	return e.rulesResult(), nil
+}
+
+// check bir sitenin şu an neden açık ya da kapalı olduğudur. Kayda girmez.
+func (e *Engine) check(raw json.RawMessage) (any, error) {
+	var p struct {
+		Site string `json:"site"`
+	}
+	if json.Unmarshal(raw, &p) != nil {
+		return nil, fail(contract.CodeInvalid, "site gerekli")
+	}
+	name, err := rules.Normalize(p.Site)
+	if err != nil {
+		return nil, fail(contract.CodeInvalid, "site adresi geçersiz")
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	d := e.list.Decide(e.o.Now(), e.people.Current, name)
+	return map[string]any{"site": name, "block": d.Block, "reason": d.Reason, "rule": d.Rule}, nil
+}
+
+// person, köprünün cihazdaki kişi listesi ve cihazı o an kullananlardır.
+func (e *Engine) person(from contract.From, raw json.RawMessage) (any, error) {
+	if !from.Bridge {
+		return nil, fail(contract.CodeForbidden, "yalnız köprü")
+	}
+	var p people
+	if json.Unmarshal(raw, &p) != nil || p.List == nil || p.Current == nil || len(p.List) > maxPeople {
+		return nil, fail(contract.CodeInvalid, "people ve current gerekli")
+	}
+	e.mu.Lock()
+	same := slices.Equal(p.List, e.people.List) && slices.Equal(p.Current, e.people.Current)
+	var err error
+	if !same {
+		if err = e.f.write(filePeople, p); err == nil {
+			e.people = p
+		}
+	}
+	e.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if !same {
+		e.changed()
+	}
+	return struct{}{}, nil
 }
 
 func (e *Engine) blocked() any {

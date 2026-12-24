@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 typedef Json = Map<String, Object?>;
 
@@ -93,6 +94,15 @@ class GuardList {
   GuardMode get mode => GuardMode.of(json['mode']);
   List<GuardSite> get sites => [for (final m in _list(json['sites'])) GuardSite.of(m)];
 
+  List<GuardSchedule> get schedules => [for (final m in _list(json['schedules'])) GuardSchedule.of(m)];
+  List<GuardProfile> get profiles => [for (final m in _list(json['profiles'])) GuardProfile.of(m)];
+
+  /// Süresi [now]'da dolmamış olanlar.
+  List<GuardPass> passes(DateTime now) => [
+    for (final m in _list(json['passes']))
+      if (GuardPass.of(m) case final p when p.until == null || p.until!.isAfter(now)) p,
+  ];
+
   /// [edits] uygulanmış ve sırası [seq] olan yeni liste.
   GuardList next(Iterable<GuardEdit> edits, int seq) {
     final copy = (jsonDecode(jsonEncode(json)) as Map).cast<String, Object?>()..['seq'] = seq;
@@ -101,6 +111,155 @@ class GuardList {
     }
     return GuardList(copy);
   }
+}
+
+/// Yeni kural kimliği.
+String newGuardId() {
+  final r = Random.secure();
+  return [for (var i = 0; i < 8; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+}
+
+List<String> _strings(Object? v) => [for (final x in v is List ? v : const <Object?>[]) '$x'];
+
+/// Haftanın belirli saatlerinde geçerli kural.
+class GuardSchedule {
+  const GuardSchedule({
+    required this.id,
+    this.name = '',
+    required this.days,
+    required this.from,
+    required this.to,
+    this.action = 'closed',
+    this.sites = const [],
+    this.profile = '',
+  });
+  factory GuardSchedule.of(Json m) => GuardSchedule(
+    id: '${m['id']}',
+    name: m['name'] as String? ?? '',
+    days: [for (final d in m['days'] as List? ?? const []) (d as num).toInt()],
+    from: '${m['from']}',
+    to: '${m['to']}',
+    action: '${m['action']}',
+    sites: _strings(m['sites']),
+    profile: m['profile'] as String? ?? '',
+  );
+  final String id;
+  final String name;
+
+  /// 1 pazartesi – 7 pazar.
+  final List<int> days;
+
+  /// "HH:MM"; [to], [from]'dan küçükse ertesi gün, eşitse tam gün.
+  final String from;
+  final String to;
+
+  /// `closed`: bütün siteler kapalı; `block`/`allow`: yalnız [sites].
+  final String action;
+  final List<String> sites;
+
+  /// Boşsa herkes için.
+  final String profile;
+
+  Json toJson() => {
+    'id': id,
+    if (name.isNotEmpty) 'name': name,
+    'days': days,
+    'from': from,
+    'to': to,
+    'action': action,
+    if (action != 'closed') 'sites': sites,
+    if (profile.isNotEmpty) 'profile': profile,
+  };
+}
+
+/// Süreli izin ya da yasak. Başlangıcını ve bitişini cihaz yazar.
+class GuardPass {
+  const GuardPass({
+    required this.id,
+    this.allow = true,
+    this.sites = const [],
+    this.profile = '',
+    this.minutes = 0,
+    this.until,
+  });
+  factory GuardPass.of(Json m) => GuardPass(
+    id: '${m['id']}',
+    allow: m['action'] != 'block',
+    sites: _strings(m['sites']),
+    profile: m['profile'] as String? ?? '',
+    minutes: (m['minutes'] as num?)?.toInt() ?? 0,
+    until: DateTime.tryParse(m['until'] as String? ?? '')?.toLocal(),
+  );
+  final String id;
+  final bool allow;
+
+  /// Boşsa bütün siteler.
+  final List<String> sites;
+  final String profile;
+  final int minutes;
+
+  /// null: cihaza daha gitmedi.
+  final DateTime? until;
+
+  Json toJson() => {
+    'id': id,
+    'action': allow ? 'allow' : 'block',
+    if (sites.isNotEmpty) 'sites': sites,
+    if (profile.isNotEmpty) 'profile': profile,
+    'minutes': minutes,
+  };
+}
+
+/// Bir kişinin kuralları.
+class GuardProfile {
+  const GuardProfile({required this.id, required this.name, this.link = '', this.mode, this.sites = const []});
+  factory GuardProfile.of(Json m) => GuardProfile(
+    id: '${m['id']}',
+    name: m['name'] as String? ?? '',
+    link: m['link'] as String? ?? '',
+    mode: (m['mode'] as String? ?? '').isEmpty ? null : GuardMode.of(m['mode']),
+    sites: [for (final s in _list(m['sites'])) GuardSite.of(s)],
+  );
+  final String id;
+  final String name;
+
+  /// Cihazdaki kişi; boşsa profil kullanılmaz.
+  final String link;
+
+  /// null: cihazın kipi.
+  final GuardMode? mode;
+  final List<GuardSite> sites;
+
+  GuardProfile withSites(List<GuardSite> s) => GuardProfile(id: id, name: name, link: link, mode: mode, sites: s);
+
+  Json toJson() => {
+    'id': id,
+    'name': name,
+    if (link.isNotEmpty) 'link': link,
+    'mode': ?mode?.name,
+    if (sites.isNotEmpty) 'sites': [for (final s in sites) s.toJson()],
+  };
+}
+
+/// Cihazı kullanabilen kişi: bir hesap ya da çocuk profili.
+class GuardPerson {
+  GuardPerson(Json m) : id = '${m['id']}', name = m['name'] as String? ?? '', kid = m['kid'] == true;
+  final String id;
+  final String name;
+  final bool kid;
+}
+
+/// Bir sitenin o an açık ya da kapalı olmasının nedeni (`netguard.check`).
+class GuardCheck {
+  GuardCheck(Json m)
+    : site = '${m['site']}',
+      block = m['block'] == true,
+      reason = m['reason'] as String? ?? '',
+      rule = m['rule'] as String? ?? '';
+  final String site;
+  final bool block;
+  final String reason;
+  final String rule;
 }
 
 /// Listede tek bir değişiklik. Cihazda daha yeni bir liste varsa onun üstüne yeniden yapılabilir;
@@ -119,6 +278,10 @@ class GuardEdit {
   GuardEdit.mode(GuardMode m) : this.set('mode', m.name);
   GuardEdit.site(GuardSite s) : this.item('sites', s.site, s.toJson());
   GuardEdit.removeSite(String site) : this.item('sites', site, null);
+
+  GuardEdit.schedule(GuardSchedule s) : this.item('schedules', s.id, s.toJson());
+  GuardEdit.pass(GuardPass p) : this.item('passes', p.id, p.toJson());
+  GuardEdit.profile(GuardProfile p) : this.item('profiles', p.id, p.toJson());
 
   final String field;
   final String? key;

@@ -29,3 +29,10 @@ Uzaktan kontrol 5.7.2 ile.
 - [ ] YouTube'u kapatma: tarayıcıda ve telefonun aynı ağında (yalnız bilgisayar etkilenmeli); hazır sitelerin adresleri yeterli mi
 - [ ] Bilgisayarın hizmeti durunca sayfada ve bildirimde görünmesi
 - [ ] TalkBack ile sayfayı dolaşma
+
+## 0.4 — Saatler ve profiller
+
+- [ ] 5 dakikalık bir saat kuralı: başlayınca kapanıyor, bitince açılıyor; bilgisayar o sırada uyuyup uyanınca da
+- [ ] Süreli izin 15 dakika: bitince site yeniden kapanıyor (açık sekme bir süre sürebilir)
+- [ ] "Yalnız izinliler" kipinde bir okul sitesini kayıttan izin vererek açma; kaç adım sürüyor
+- [ ] Çocuk profili: bilgisayarda "Şimdi çocuk kullanıyor" açılınca ve hesap değişince kurallar değişiyor

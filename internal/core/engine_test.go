@@ -231,3 +231,49 @@ func TestEngaged(t *testing.T) {
 		t.Errorf("devrede %v, sağlık %+v, çağrı %d", e.Engaged(), e.health, calls)
 	}
 }
+
+// Süreli iznin saatini motor yazar; süresi dolunca kural döner ve sonraki listeden çıkar.
+func TestPassExpires(t *testing.T) {
+	c := newClock()
+	e := open(t, t.TempDir(), c)
+	setup(t, e)
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":4,"mode":"list","sites":[{"site":"kapali.com","action":"block"}],"passes":[{"id":"p","action":"allow","minutes":30}]}}`))
+	if e.Blocked("kapali.com") {
+		t.Error("izin uygulanmadı")
+	}
+	c.t = c.t.Add(-time.Hour)
+	if !e.Blocked("kapali.com") {
+		t.Error("saati geri almak izni sürdürdü")
+	}
+	c.t = c.t.Add(90 * time.Minute)
+	if !e.Blocked("kapali.com") {
+		t.Error("izin bitmedi")
+	}
+	if s := string(must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":5,"mode":"list","sites":[],"passes":[{"id":"p","action":"allow","from":"2026-01-05T09:00:00Z","until":"2026-01-05T09:30:00Z"}]}}`)).Result); strings.Contains(s, "passes") {
+		t.Error("süresi dolan izin kaldı:", s)
+	}
+}
+
+// Motor köprüden önce açılırsa son bilinen kişinin kuralları geçerlidir.
+func TestPersonSurvivesRestart(t *testing.T) {
+	dir, c := t.TempDir(), newClock()
+	e := open(t, dir, c)
+	setup(t, e)
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":4,"mode":"list","sites":[],"profiles":[{"id":"c","name":"Çocuk","link":"kid:1","mode":"closed"}]}}`))
+	person := func(cur string) {
+		t.Helper()
+		must(t, call(t, e, contract.From{Bridge: true}, contract.MethodPerson, `{"people":[{"id":"kid:1","name":"Ali","kid":true}],"current":[`+cur+`]}`))
+	}
+	if e.Blocked("example.com") {
+		t.Error("kişi bilinmeden profil uygulandı")
+	}
+	person(`"kid:1"`)
+	e = open(t, dir, c)
+	if !e.Blocked("example.com") {
+		t.Error("yeniden başlayınca kişi unutuldu")
+	}
+	person("")
+	if e.Blocked("example.com") {
+		t.Error("çocuk ekrandan ayrılınca kural kaldı")
+	}
+}

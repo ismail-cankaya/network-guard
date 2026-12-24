@@ -9,6 +9,27 @@
     {"name": "geçersiz site", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a b", "action": "block"}]}, "error": "invalid"},
     {"name": "bilinmeyen eylem", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a.com", "action": "x"}]}, "error": "invalid"},
     {"name": "aynı site iki kez", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a.com", "action": "block"}, {"site": "www.a.com", "action": "block"}]}, "error": "invalid"},
-    {"name": "eksi sıra", "in": {"seq": -1, "mode": "list", "sites": []}, "error": "invalid"}
+    {"name": "eksi sıra", "in": {"seq": -1, "mode": "list", "sites": []}, "error": "invalid"},
+    {"name": "izin eylemi geçerli", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a.com", "action": "allow"}]}, "out": {"seq": 1, "mode": "list", "sites": [{"site": "a.com", "action": "allow"}]}},
+    {"name": "günler sıralanır, siteler sadeleşir", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [7, 1, 7], "from": "10:00", "to": "11:00", "action": "block", "sites": ["www.A.com"]}]}, "out": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1, 7], "from": "10:00", "to": "11:00", "action": "block", "sites": ["a.com"]}]}},
+    {"name": "saat biçimi", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1], "from": "10:00", "to": "24:00", "action": "closed"}]}, "error": "invalid"},
+    {"name": "saat iki haneli", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1], "from": "9:00", "to": "11:00", "action": "closed"}]}, "error": "invalid"},
+    {"name": "saatte işaret", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1], "from": "+9:00", "to": "11:00", "action": "closed"}]}, "error": "invalid"},
+    {"name": "gün yok", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [], "from": "10:00", "to": "11:00", "action": "closed"}]}, "error": "invalid"},
+    {"name": "gün sınırı", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [8], "from": "10:00", "to": "11:00", "action": "closed"}]}, "error": "invalid"},
+    {"name": "site kuralında site gerekir", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1], "from": "10:00", "to": "11:00", "action": "block"}]}, "error": "invalid"},
+    {"name": "bütün siteler kapalıyken site verilmez", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1], "from": "10:00", "to": "11:00", "action": "closed", "sites": ["a.com"]}]}, "error": "invalid"},
+    {"name": "aynı kimlik iki kez", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1], "from": "10:00", "to": "11:00", "action": "closed"}, {"id": "s", "days": [1], "from": "10:00", "to": "11:00", "action": "closed"}]}, "error": "invalid"},
+    {"name": "olmayan profil", "in": {"seq": 1, "mode": "list", "sites": [], "schedules": [{"id": "s", "days": [1], "from": "10:00", "to": "11:00", "action": "closed", "profile": "yok"}]}, "error": "invalid"},
+    {"name": "süreli izin dakikayla", "in": {"seq": 1, "mode": "list", "sites": [], "passes": [{"id": "p", "action": "allow", "minutes": 30}]}, "out": {"seq": 1, "mode": "list", "sites": [], "passes": [{"id": "p", "action": "allow", "minutes": 30}]}},
+    {"name": "süresiz izin", "in": {"seq": 1, "mode": "list", "sites": [], "passes": [{"id": "p", "action": "allow"}]}, "error": "invalid"},
+    {"name": "bir günden uzun izin", "in": {"seq": 1, "mode": "list", "sites": [], "passes": [{"id": "p", "action": "allow", "minutes": 1441}]}, "error": "invalid"},
+    {"name": "bitişi başlangıcından önce", "in": {"seq": 1, "mode": "list", "sites": [], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T12:00:00Z", "until": "2026-01-05T11:00:00Z"}]}, "error": "invalid"},
+    {"name": "hem dakika hem saat", "in": {"seq": 1, "mode": "list", "sites": [], "passes": [{"id": "p", "action": "allow", "from": "2026-01-05T11:00:00Z", "until": "2026-01-05T12:00:00Z", "minutes": 5}]}, "error": "invalid"},
+    {"name": "profil", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1"}]}, "out": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "c", "name": "Çocuk", "link": "kid:1"}]}},
+    {"name": "adsız profil", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "c", "name": ""}]}, "error": "invalid"},
+    {"name": "bir kişi iki profilde", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "a", "name": "A", "link": "kid:1"}, {"id": "b", "name": "B", "link": "kid:1"}]}, "error": "invalid"},
+    {"name": "profilde bilinmeyen kip", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "a", "name": "A", "mode": "x"}]}, "error": "invalid"},
+    {"name": "profilde bilinmeyen alan", "in": {"seq": 1, "mode": "list", "sites": [], "profiles": [{"id": "a", "name": "A", "future": 1}]}, "error": "update_required"}
   ]
 }

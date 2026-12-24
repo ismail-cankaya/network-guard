@@ -1,0 +1,165 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'controller.dart';
+import 'model.dart';
+import 'profiles.dart';
+import 'schedules.dart';
+import 'sites.dart';
+import 'texts.dart';
+import 'widgets.dart';
+
+/// Süreli izin ve yasaklar; süresi dolan kendiliğinden kaybolur.
+class PassesGroup extends StatefulWidget {
+  const PassesGroup({super.key, required this.controller, required this.onRun});
+  final GuardController controller;
+  final Future<void> Function(Future<void> Function()) onRun;
+
+  @override
+  State<PassesGroup> createState() => _PassesGroupState();
+}
+
+class _PassesGroupState extends State<PassesGroup> {
+  late final _timer = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.controller.list!;
+    return Group(
+      title: 'Süreli izin',
+      children: [
+        for (final p in list.passes(DateTime.now()))
+          GuardRow(
+            icon: p.allow ? Icons.lock_open : Icons.timer_outlined,
+            title: '${p.sites.isEmpty ? 'Bütün siteler' : sitesText(list, p.sites)} ${p.allow ? 'açık' : 'kapalı'}',
+            subtitle: [
+              if (p.until case final u?)
+                'Bitiş ${clockText(u.hour, u.minute)}'
+              else
+                '${minutesText(p.minutes)}, cihaza ulaşınca başlar',
+              if (p.profile.isNotEmpty) profileName(list, p.profile),
+            ].join(' · '),
+            end: TextButton(
+              onPressed: () => widget.onRun(() => widget.controller.edit(GuardEdit.item('passes', p.id, null))),
+              child: const Text('Bitir'),
+            ),
+          ),
+        GuardRow(
+          icon: Icons.more_time,
+          title: 'Süreli izin ya da yasak ver',
+          subtitle: 'Süre dolunca eski kurallara döner',
+          onTap: () => pushGuardPage(
+            context,
+            'Süreli izin',
+            PassEditor(list: list, onSave: (p) => widget.onRun(() => widget.controller.edit(GuardEdit.pass(p)))),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class PassEditor extends StatefulWidget {
+  const PassEditor({super.key, required this.list, required this.onSave});
+  final GuardList list;
+  final Future<void> Function(GuardPass p) onSave;
+
+  @override
+  State<PassEditor> createState() => _PassEditorState();
+}
+
+class _PassEditorState extends State<PassEditor> {
+  bool _allow = true, _all = true;
+  int _minutes = 30;
+  List<String> _sites = const [];
+  String _profile = '';
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Group(
+        title: 'Ne olsun',
+        children: [
+          RadioGroup<bool>(
+            groupValue: _allow,
+            onChanged: (v) => setState(() => _allow = v!),
+            child: const Column(
+              children: [
+                RadioListTile<bool>(value: true, title: Text('Açık olsun')),
+                RadioListTile<bool>(value: false, title: Text('Kapalı olsun')),
+              ],
+            ),
+          ),
+        ],
+      ),
+      Group(
+        title: 'Hangi siteler',
+        children: [
+          RadioGroup<bool>(
+            groupValue: _all,
+            onChanged: (v) => setState(() => _all = v!),
+            child: const Column(
+              children: [
+                RadioListTile<bool>(value: true, title: Text('Bütün siteler')),
+                RadioListTile<bool>(value: false, title: Text('Seçilen siteler')),
+              ],
+            ),
+          ),
+          if (!_all) SitePicker(list: widget.list, sites: _sites, onChanged: (v) => setState(() => _sites = v)),
+        ],
+      ),
+      Group(
+        title: 'Ne kadar',
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final m in const [15, 30, 60, 120, 240])
+                  ChoiceChip(
+                    label: Text(minutesText(m)),
+                    selected: _minutes == m,
+                    onSelected: (_) => setState(() => _minutes = m),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      if (widget.list.profiles.isNotEmpty)
+        WhoGroup(list: widget.list, value: _profile, onChanged: (v) => setState(() => _profile = v)),
+      EditorButtons(
+        onSave: !_all && _sites.isEmpty
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                widget.onSave(
+                  GuardPass(
+                    id: newGuardId(),
+                    allow: _allow,
+                    sites: _all ? const [] : _sites,
+                    profile: _profile,
+                    minutes: _minutes,
+                  ),
+                );
+              },
+      ),
+    ],
+  );
+}

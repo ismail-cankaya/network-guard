@@ -21,7 +21,13 @@ const deliveryTitles = {
   GuardDelivery.applied: 'Uygulandı',
 };
 
-const reasonTexts = {'site': 'Yasaklı site', 'closed': 'Bütün siteler kapalı'};
+const reasonTexts = {
+  'site': 'Yasaklı site',
+  'closed': 'Bütün siteler kapalı',
+  'allowlist': 'İzinli değil',
+  'schedule': 'Saat kuralı',
+  'pass': 'Süreli yasak',
+};
 
 String deliveryHint(GuardDelivery d, GuardHealth h) => switch (d) {
   GuardDelivery.pending => 'Değişiklik cihaza daha gitmedi. Cihaza ulaşılınca gönderilir.',
@@ -43,3 +49,25 @@ String agoText(DateTime at, DateTime now) {
   if (d.inHours < 1) return '${d.inMinutes} dakika önce';
   return '${d.inHours} saat önce';
 }
+
+const _dayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+String dayName(int d) => _dayNames[d - 1];
+
+String daysText(List<int> days) {
+  final d = [...days]..sort();
+  return switch (d.join()) {
+    '1234567' => 'Her gün',
+    '12345' => 'Hafta içi',
+    '67' => 'Hafta sonu',
+    _ => d.map(dayName).join(', '),
+  };
+}
+
+String hoursText(String from, String to) =>
+    from == to ? 'bütün gün' : '$from–$to${from.compareTo(to) > 0 ? ' (ertesi gün)' : ''}';
+
+String two(int n) => '$n'.padLeft(2, '0');
+String clockText(int hour, int minute) => '${two(hour)}:${two(minute)}';
+
+String minutesText(int m) =>
+    m < 60 ? '$m dakika' : (m % 60 == 0 ? '${m ~/ 60} saat' : '${m ~/ 60} saat ${m % 60} dakika');

@@ -17,3 +17,6 @@ Dizin `index.sh` ile üretilir.
 | [0011](0011-fail-open.md) | Motor durursa internet açık kalır |
 | [0012](0012-screens-package.md) | Yönetim ekranları sabit sürümlü bir Flutter paketidir |
 | [0013](0013-edits-not-lists.md) | Ekran listeyi değil, değişikliği saklar |
+| [0014](0014-schedules-and-passes.md) | Saat kuralları ve süreli izin |
+| [0015](0015-profiles.md) | Profiller cihazdaki kişiye bağlanır |
+| [0016](0016-allowlist-and-check.md) | Yalnız izinliler kipi ve "site neden kapalı" |

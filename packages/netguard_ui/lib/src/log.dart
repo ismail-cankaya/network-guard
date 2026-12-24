@@ -19,6 +19,11 @@ class LogView extends StatefulWidget {
 class _LogViewState extends State<LogView> {
   List<GuardLogEntry>? _entries;
   GuardException? _error;
+  final _allowed = <String>{};
+
+  Future<void> _allow(String site) async {
+    if (await guardTry(context, () => widget.controller.allow(site)) && mounted) setState(() => _allowed.add(site));
+  }
 
   @override
   void initState() {
@@ -71,6 +76,12 @@ class _LogViewState extends State<LogView> {
                   agoText(e.at, now),
                   if (e.count > 1) '${e.count} deneme',
                 ].join(' · '),
+                end: e.reason == 'allowlist'
+                    ? TextButton(
+                        onPressed: _allowed.contains(e.site) ? null : () => _allow(e.site),
+                        child: Text(_allowed.contains(e.site) ? 'İzinli' : 'İzin ver'),
+                      )
+                    : null,
               ),
           ],
         ),

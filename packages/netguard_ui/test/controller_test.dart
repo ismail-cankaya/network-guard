@@ -102,4 +102,52 @@ void main() {
     expect(await c.log(), isEmpty);
     await c.clearLog();
   });
+
+  test('yalnız izinliler, saat, süreli izin ve profil gerçek motorda', () async {
+    final c = await manager();
+    await c.editAll([
+      GuardEdit.mode(GuardMode.allowlist),
+      GuardEdit.site(const GuardSite('okul.com', block: false)),
+      GuardEdit.schedule(
+        const GuardSchedule(
+          id: 's',
+          days: [1, 2, 3, 4, 5, 6, 7],
+          from: '00:00',
+          to: '00:00',
+          action: 'block',
+          sites: ['oyun.com'],
+        ),
+      ),
+      GuardEdit.profile(const GuardProfile(id: 'c', name: 'Çocuk', link: 'kid:1', mode: GuardMode.closed)),
+    ]);
+    Future<(bool, String)> ask(String s) async => switch (await c.check(s)) {
+      final r => (r.block, r.reason),
+    };
+    expect(await ask('a.okul.com'), (false, 'site'));
+    expect(await ask('oyun.com'), (true, 'schedule'));
+    expect(await ask('example.com'), (true, 'allowlist'));
+    await c.edit(GuardEdit.pass(const GuardPass(id: 'p', sites: ['example.com'], minutes: 30)));
+    expect(await ask('example.com'), (false, 'pass'));
+    final until = c.list!.passes(DateTime.now()).single.until!;
+    expect(until.difference(DateTime.now()).inMinutes, inInclusiveRange(28, 30));
+
+    // Çocuk ekrana geçince onun profili; süreli izin herkes için olduğundan sürer.
+    final bridge = await engine.link({'bridge': true});
+    await bridge.raw('netguard.person', {
+      'people': [
+        {'id': 'kid:1', 'name': 'Ali', 'kid': true},
+      ],
+      'current': ['kid:1'],
+    });
+    await c.refresh();
+    expect((c.profile, c.people.single.name), ('c', 'Ali'));
+    expect(await ask('okul.com'), (true, 'closed'));
+    expect(await ask('example.com'), (false, 'pass'));
+    await c.edit(
+      GuardEdit.profile(const GuardProfile(id: 'c', name: 'Çocuk', link: 'kid:1', mode: GuardMode.allowlist)),
+    );
+    await c.allow('ders.com');
+    expect(c.list!.profiles.single.sites.single.site, 'ders.com');
+    expect(await ask('ders.com'), (false, 'site'));
+  });
 }

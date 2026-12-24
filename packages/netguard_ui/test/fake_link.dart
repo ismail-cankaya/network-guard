@@ -16,6 +16,8 @@ class FakeLink implements GuardLink {
     this.features = const ['sites', 'log'],
     Map<String, Object?>? list,
     this.log = const [],
+    this.people = const [],
+    this.profile,
   }) : list = list ?? {'seq': 1, 'mode': 'list', 'sites': <Object?>[]};
 
   String state;
@@ -25,6 +27,9 @@ class FakeLink implements GuardLink {
   List<String> features;
   Map<String, Object?> list;
   List<Object?> log;
+  List<Object?> people;
+  String? profile;
+  Map<String, Object?> checked = {'site': 'x.com', 'block': false, 'reason': '', 'rule': ''};
   GuardException? fail;
   final calls = <(String, Map<String, Object?>?)>[];
   final events = StreamController<void>.broadcast();
@@ -79,9 +84,11 @@ class FakeLink implements GuardLink {
         return _status;
       case 'netguard.rules.put':
         list = (params!['list']! as Map).cast();
-        return {'list': list, 'applied': true, 'health': health};
+        return _rules;
       case 'netguard.rules.get':
-        return {'list': list, 'applied': true, 'health': health};
+        return _rules;
+      case 'netguard.check':
+        return checked;
       case 'netguard.log.get':
         return {'entries': log, 'keepHours': 24};
       case 'netguard.managers.get':
@@ -93,6 +100,8 @@ class FakeLink implements GuardLink {
     }
     return {};
   }
+
+  Map<String, Object?> get _rules => {'list': list, 'health': health, 'people': people, 'profile': ?profile};
 
   Map<String, Object?>? last(String method) => calls.lastWhere((c) => c.$1 == method).$2;
 }
@@ -108,3 +117,5 @@ class FakeApprover implements GuardApprover {
   @override
   Future<String?> sign(String nonce, {required String title, required String cancel}) async => signature;
 }
+
+const allFeatures = ['sites', 'log', 'allowlist', 'schedules', 'passes', 'profiles', 'person', 'check'];

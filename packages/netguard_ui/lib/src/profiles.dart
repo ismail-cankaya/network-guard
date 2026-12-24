@@ -1,0 +1,221 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'controller.dart';
+import 'model.dart';
+import 'schedules.dart';
+import 'sites.dart';
+import 'texts.dart';
+import 'widgets.dart';
+
+String profileName(GuardList list, String id) => list.profiles.where((p) => p.id == id).firstOrNull?.name ?? 'Profil';
+
+/// Kişiye özel kurallar.
+class ProfilesGroup extends StatelessWidget {
+  const ProfilesGroup({super.key, required this.controller, required this.onRun});
+  final GuardController controller;
+  final Future<void> Function(Future<void> Function()) onRun;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = controller.list!;
+    String person(GuardProfile p) =>
+        controller.people.where((x) => x.id == p.link).firstOrNull?.name ??
+        (p.link.isEmpty ? 'Kişi seçilmedi; kullanılmıyor' : 'Kişi cihazda bulunamadı');
+    return Group(
+      title: 'Profiller',
+      children: [
+        for (final p in list.profiles)
+          GuardRow(
+            icon: Icons.person_outline,
+            title: p.name,
+            subtitle: [
+              person(p),
+              if (p.mode case final m?) modeTitles[m]!,
+              if (controller.profile == p.id) 'şu an kullanıyor',
+            ].join(' · '),
+            onTap: () => _open(context, p),
+          ),
+        GuardRow(
+          icon: Icons.person_add_alt,
+          title: 'Profil ekle',
+          subtitle: 'Bir kişi için ayrı kip ve siteler',
+          onTap: () => _open(context, null),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _open(BuildContext context, GuardProfile? p) => pushGuardPage(
+    context,
+    p == null ? 'Profil ekle' : p.name,
+    ProfileEditor(
+      list: controller.list!,
+      people: controller.people,
+      profile: p,
+      onSave: (v) => onRun(() => controller.edit(GuardEdit.profile(v))),
+      onRemove: p == null ? null : () => onRun(() => controller.editAll(removeProfile(controller.list!, p.id))),
+    ),
+  );
+}
+
+/// Profil silinince yalnız ona ait saatler ve süreli izinler de silinir.
+List<GuardEdit> removeProfile(GuardList list, String id) => [
+  for (final s in list.schedules)
+    if (s.profile == id) GuardEdit.item('schedules', s.id, null),
+  for (final p in list.passes(DateTime.fromMillisecondsSinceEpoch(0)))
+    if (p.profile == id) GuardEdit.item('passes', p.id, null),
+  GuardEdit.item('profiles', id, null),
+];
+
+class ProfileEditor extends StatefulWidget {
+  const ProfileEditor({
+    super.key,
+    required this.list,
+    required this.people,
+    required this.profile,
+    required this.onSave,
+    this.onRemove,
+  });
+  final GuardList list;
+  final List<GuardPerson> people;
+  final GuardProfile? profile;
+  final Future<void> Function(GuardProfile p) onSave;
+  final Future<void> Function()? onRemove;
+
+  @override
+  State<ProfileEditor> createState() => _ProfileEditorState();
+}
+
+class _ProfileEditorState extends State<ProfileEditor> {
+  late final _name = TextEditingController(text: widget.profile?.name);
+  late String _link = widget.profile?.link ?? '';
+  late GuardMode? _mode = widget.profile?.mode;
+  late List<GuardSite> _sites = widget.profile?.sites ?? const [];
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  /// Başka profilde olan kişi seçilemez.
+  bool _free(GuardPerson p) => !widget.list.profiles.any((x) => x.link == p.id && x.id != widget.profile?.id);
+
+  void _template(String name, GuardMode mode) => setState(() {
+    if (_name.text.trim().isEmpty) _name.text = name;
+    _mode = mode;
+  });
+
+  Future<void> _remove() async {
+    if (!await guardConfirm(
+          context,
+          title: '${widget.profile!.name} silinsin mi?',
+          body: 'Bu profilin saatleri ve süreli izinleri de silinir. Kişiye herkesin kuralları uygulanır.',
+          yes: 'Sil',
+        ) ||
+        !mounted) {
+      return;
+    }
+    Navigator.of(context).pop();
+    await widget.onRemove!();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget sites(bool block) => SitesGroup(
+      block: block,
+      sites: _sites,
+      onAdd: (added) async => setState(() => _sites = [..._sites, ...added]),
+      onRemove: (s) async => setState(() => _sites = [..._sites.where((x) => x.site != s.site)]),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.profile == null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                ActionChip(label: const Text('Çocuk'), onPressed: () => _template('Çocuk', GuardMode.allowlist)),
+                ActionChip(label: const Text('Yetişkin'), onPressed: () => _template('Yetişkin', GuardMode.free)),
+              ],
+            ),
+          ),
+        TextField(
+          controller: _name,
+          maxLength: 40,
+          decoration: const InputDecoration(labelText: 'Profilin adı'),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 12),
+        Group(
+          title: 'Kişi',
+          children: [
+            if (widget.people.isEmpty)
+              const GuardRow(
+                title: 'Cihazdaki kişiler bilinmiyor',
+                subtitle: 'Uzaktan Kontrol hizmeti çalışınca gelir.',
+              ),
+            RadioGroup<String>(
+              groupValue: _link,
+              onChanged: (v) => setState(() => _link = v!),
+              child: Column(
+                children: [
+                  for (final p in widget.people)
+                    RadioListTile<String>(
+                      value: p.id,
+                      enabled: _free(p),
+                      title: Text(p.name),
+                      subtitle: Text(!_free(p) ? 'Başka bir profilde' : (p.kid ? 'Çocuk profili' : 'Hesap')),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Group(
+          title: 'Kip',
+          children: [
+            RadioGroup<GuardMode?>(
+              groupValue: _mode,
+              onChanged: (v) => setState(() => _mode = v),
+              child: Column(
+                children: [
+                  const RadioListTile<GuardMode?>(value: null, title: Text('Cihazınki')),
+                  for (final m in GuardMode.values) RadioListTile<GuardMode?>(value: m, title: Text(modeTitles[m]!)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        sites(false),
+        sites(true),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          child: Text(
+            'Bu kişinin siteleri, herkesin sitelerinden önce gelir. Cihaz “Serbest” ise profil de uygulanmaz.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted(context)),
+          ),
+        ),
+        EditorButtons(
+          onRemove: widget.onRemove == null ? null : _remove,
+          onSave: _name.text.trim().isEmpty
+              ? null
+              : () {
+                  Navigator.of(context).pop();
+                  widget.onSave(
+                    GuardProfile(
+                      id: widget.profile?.id ?? newGuardId(),
+                      name: _name.text.trim(),
+                      link: _link,
+                      mode: _mode,
+                      sites: _sites,
+                    ),
+                  );
+                },
+        ),
+      ],
+    );
+  }
+}

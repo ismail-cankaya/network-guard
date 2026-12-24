@@ -16,19 +16,29 @@ import (
 
 // Kipler.
 const (
-	ModeFree   = "free"   // hiçbir site kapalı değil
-	ModeList   = "list"   // yasaklılar kapalı
-	ModeClosed = "closed" // siteler kapalı
+	ModeFree      = "free"      // hiçbir site kapalı değil
+	ModeList      = "list"      // yasaklılar kapalı
+	ModeAllowlist = "allowlist" // yalnız izinliler açık
+	ModeClosed    = "closed"    // siteler kapalı
 )
 
-// ActionBlock, sitenin kapalı olduğudur.
-const ActionBlock = "block"
+// Eylemler.
+const (
+	ActionBlock = "block"
+	ActionAllow = "allow"
+	// ActionClosed yalnız saatte: o saatlerde bütün siteler kapalı.
+	ActionClosed = "closed"
+)
 
 // Sınırlar.
 const (
-	MaxSites = 2000
-	MaxWith  = 50
-	maxText  = 100
+	MaxSites     = 2000
+	MaxWith      = 50
+	MaxSchedules = 100
+	MaxPasses    = 100
+	MaxProfiles  = 20
+	MaxPass      = 24 * time.Hour
+	maxText      = 100
 )
 
 // Site, bir site kuralıdır; alt adları da kapsar.
@@ -37,15 +47,18 @@ type Site struct {
 	Action string `json:"action"`
 	// Name arayüzde görünen addır ("YouTube"); boş olabilir.
 	Name string `json:"name,omitempty"`
-	// With, sitenin birlikte kapanan öteki adresleridir (youtu.be, ytimg.com).
+	// With, sitenin birlikte kapanan ya da açılan öteki adresleridir (youtu.be, ytimg.com).
 	With []string `json:"with,omitempty"`
 }
 
 // List, bir cihazın kural listesidir. Seq her değişiklikte artar.
 type List struct {
-	Seq   int64  `json:"seq"`
-	Mode  string `json:"mode"`
-	Sites []Site `json:"sites"`
+	Seq       int64      `json:"seq"`
+	Mode      string     `json:"mode"`
+	Sites     []Site     `json:"sites"`
+	Schedules []Schedule `json:"schedules,omitempty"`
+	Passes    []Pass     `json:"passes,omitempty"`
+	Profiles  []Profile  `json:"profiles,omitempty"`
 }
 
 // Default, yönetici henüz liste göndermemişken geçerli olandır: her şey açık.
@@ -86,13 +99,15 @@ func (l *List) normalize() error {
 		return invalid("seq")
 	}
 	switch l.Mode {
-	case ModeFree, ModeList, ModeClosed:
+	case ModeFree, ModeList, ModeAllowlist, ModeClosed:
 	default:
 		return invalid("mode")
 	}
 	var err error
-	l.Sites, err = normalizeSites(l.Sites)
-	return err
+	if l.Sites, err = normalizeSites(l.Sites); err != nil {
+		return err
+	}
+	return l.normalizeTimed()
 }
 
 func normalizeSites(in []Site) ([]Site, error) {
@@ -110,7 +125,7 @@ func normalizeSites(in []Site) ([]Site, error) {
 			return nil, invalid("site iki kez: %s", n)
 		}
 		seen[n] = true
-		if s.Action != ActionBlock {
+		if s.Action != ActionBlock && s.Action != ActionAllow {
 			return nil, invalid("action")
 		}
 		if !text(s.Name) || len(s.With) > MaxWith {
@@ -139,37 +154,83 @@ func normalizeAll(in []string) ([]string, error) {
 
 // Nedenler.
 const (
-	ReasonOpen   = ""       // açık
-	ReasonSystem = "system" // sistemin zorunlu adresi: açık
-	ReasonSite   = "site"   // site kuralı
-	ReasonClosed = "closed" // siteler kapalı kipi
+	ReasonOpen      = ""          // açık
+	ReasonSystem    = "system"    // sistemin zorunlu adresi: açık
+	ReasonSite      = "site"      // site kuralı
+	ReasonClosed    = "closed"    // siteler kapalı kipi
+	ReasonAllowlist = "allowlist" // yalnız izinliler kipi, site izinli değil
+	ReasonSchedule  = "schedule"  // saat kuralı
+	ReasonPass      = "pass"      // süreli izin ya da yasak
 )
 
-// Decision, bir sorgunun sonucudur. Rule kararı veren kuralın sitesidir.
+// Decision, bir sorgunun sonucudur. Rule kararı veren kuralın sitesi ya da kimliğidir.
 type Decision struct {
 	Block  bool
 	Reason string
 	Rule   string
 }
 
-// Decide name'in (Normalize edilmiş ya da DNS'ten küçük harfle gelen) kararını verir.
-func (l *List) Decide(now time.Time, name string) Decision {
+// Decide name'in (Normalize edilmiş ya da DNS'ten küçük harfle gelen) kararını verir. people
+// cihazı o an kullanan kişilerdir. Sıra: ADR-0004 ve ADR-0014.
+func (l *List) Decide(now time.Time, people []string, name string) Decision {
 	name = strings.TrimSuffix(lower(name), ".")
 	if system(name) {
 		return Decision{Reason: ReasonSystem}
 	}
-	switch l.Mode {
-	case ModeFree:
-		return Decision{}
-	case ModeClosed:
-		return Decision{Block: true, Reason: ReasonClosed}
-	}
-	for _, s := range l.Sites {
-		if covers(s.Site, name) || coversAny(s.With, name) {
-			return Decision{Block: true, Reason: ReasonSite, Rule: s.Site}
+	who := l.Active(people)
+	mode, profile := l.Mode, ""
+	if who != nil && mode != ModeFree {
+		profile = who.ID
+		if who.Mode != "" {
+			mode = who.Mode
 		}
 	}
+	if mode == ModeFree {
+		return Decision{}
+	}
+	if d, ok := l.pass(now, profile, name); ok {
+		return d
+	}
+	if mode == ModeClosed {
+		return Decision{Block: true, Reason: ReasonClosed}
+	}
+	for _, s := range l.Schedules {
+		if s.Action == ActionClosed && (s.Profile == "" || s.Profile == profile) && s.on(now) {
+			return Decision{Block: true, Reason: ReasonSchedule, Rule: s.ID}
+		}
+	}
+	if who != nil {
+		if d, ok := l.row(now, profile, who.Sites, name); ok {
+			return d
+		}
+	}
+	if d, ok := l.row(now, "", l.Sites, name); ok {
+		return d
+	}
+	if mode == ModeAllowlist {
+		return Decision{Block: true, Reason: ReasonAllowlist}
+	}
 	return Decision{}
+}
+
+// row bir kişinin (profile) ya da herkesin ("") kurallarıdır. Saati gelen kural sürekli kuralın
+// yerine geçer; aynı türde yasak kazanır.
+func (l *List) row(now time.Time, profile string, sites []Site, name string) (Decision, bool) {
+	for _, action := range []string{ActionBlock, ActionAllow} {
+		for _, s := range l.Schedules {
+			if s.Action == action && s.Profile == profile && coversAny(s.Sites, name) && s.on(now) {
+				return Decision{Block: action == ActionBlock, Reason: ReasonSchedule, Rule: s.ID}, true
+			}
+		}
+	}
+	for _, action := range []string{ActionBlock, ActionAllow} {
+		for _, s := range sites {
+			if s.Action == action && (covers(s.Site, name) || coversAny(s.With, name)) {
+				return Decision{Block: action == ActionBlock, Reason: ReasonSite, Rule: s.Site}, true
+			}
+		}
+	}
+	return Decision{}, false
 }
 
 var essential = mustNames("essential.json")
