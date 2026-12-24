@@ -1,0 +1,229 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'link.dart';
+
+/// Eylemi yapar; olmazsa nedenini bildirimle gösterir.
+Future<bool> guardTry(BuildContext context, Future<void> Function() f) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await f();
+    return true;
+  } on GuardException catch (e) {
+    messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+    return false;
+  }
+}
+
+Color muted(BuildContext context) => Theme.of(context).colorScheme.onSurfaceVariant;
+
+/// Başlıklı satır kutusu.
+class Group extends StatelessWidget {
+  const Group({super.key, this.title, required this.children});
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title case final t?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Semantics(
+              header: true,
+              child: Text(t, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: muted(context))),
+            ),
+          ),
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, w) in children.indexed) ...[if (i > 0) const Divider(height: 1), w],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Satır: ad, açıklama ve sağda [end]. [onTap] varsa ok çıkar.
+class GuardRow extends StatelessWidget {
+  const GuardRow({super.key, this.icon, this.iconColor, required this.title, this.subtitle, this.end, this.onTap});
+  final IconData? icon;
+  final Color? iconColor;
+  final String title;
+  final String? subtitle;
+  final Widget? end;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, color: iconColor ?? Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: text.titleSmall),
+                  if (subtitle case final s?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(s, style: text.bodySmall?.copyWith(color: muted(context))),
+                    ),
+                ],
+              ),
+            ),
+            if (end != null) ...[const SizedBox(width: 12), end!],
+            if (onTap != null && end == null) Icon(Icons.chevron_right, color: muted(context)),
+          ],
+        ),
+      ),
+    );
+    return MergeSemantics(
+      child: onTap == null
+          ? row
+          : Semantics(
+              button: true,
+              child: InkWell(onTap: onTap, child: row),
+            ),
+    );
+  }
+}
+
+/// Alt sayfa: başlık ve kaydırılan içerik.
+Future<void> pushGuardPage(BuildContext context, String title, Widget child) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.topStart,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: child),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+/// Yazı kutusu denetleyicisini kendi ömrüyle yönetir.
+class SecretDialog extends StatefulWidget {
+  const SecretDialog({super.key, required this.title, required this.windows, required this.submit});
+  final String title;
+
+  /// true: Windows yöneticisi, false: ebeveyn parolası.
+  final bool windows;
+  final Future<void> Function(String password, String? account) submit;
+
+  @override
+  State<SecretDialog> createState() => _SecretDialogState();
+}
+
+class _SecretDialogState extends State<SecretDialog> {
+  final _account = TextEditingController(), _password = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _account.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  bool get _ready => _password.text.isNotEmpty && (!widget.windows || _account.text.trim().isNotEmpty);
+
+  Future<void> _submit() async {
+    if (_busy || !_ready) return;
+    setState(() => _busy = true);
+    try {
+      await widget.submit(_password.text, widget.windows ? _account.text.trim() : null);
+      if (mounted) Navigator.of(context).pop(true);
+    } on GuardException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+          _password.clear();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.windows) ...[
+          const Text('Bu cihazda ebeveyn parolası yok; bir Windows yöneticisinin adını ve parolasını yazın.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _account,
+            autofocus: true,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Yönetici hesabı'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+        ],
+        TextField(
+          controller: _password,
+          autofocus: !widget.windows,
+          obscureText: true,
+          enableSuggestions: false,
+          autocorrect: false,
+          decoration: InputDecoration(
+            labelText: widget.windows ? 'Parola' : 'Ebeveyn parolası',
+            errorText: _error,
+            errorMaxLines: 4,
+          ),
+          onChanged: (_) => setState(() => _error = null),
+          onSubmitted: (_) => _submit(),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Vazgeç')),
+      FilledButton(onPressed: _busy || !_ready ? null : _submit, child: const Text('Aç')),
+    ],
+  );
+}
+
+/// Evet/hayır sorusu.
+Future<bool> guardConfirm(BuildContext context, {required String title, String? body, required String yes}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: body == null ? null : Text(body),
+        scrollable: true,
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(yes)),
+        ],
+      ),
+    ) ??
+    false;

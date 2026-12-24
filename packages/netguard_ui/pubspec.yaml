@@ -1,0 +1,18 @@
+name: netguard_ui
+description: Güvenlik ağının yönetim ekranları. Uzaktan kontrol uygulamasına sabit bir sürümle girer.
+version: 0.3.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.2
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

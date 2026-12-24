@@ -15,3 +15,5 @@ Dizin `index.sh` ile üretilir.
 | [0009](0009-direct-dns-filter.md) | Doğrudan DNS'i oturuma bağlı filtre kapatır |
 | [0010](0010-local-pipe.md) | Köprü, yalnız SYSTEM'in açabildiği yerel kanaldır |
 | [0011](0011-fail-open.md) | Motor durursa internet açık kalır |
+| [0012](0012-screens-package.md) | Yönetim ekranları sabit sürümlü bir Flutter paketidir |
+| [0013](0013-edits-not-lists.md) | Ekran listeyi değil, değişikliği saklar |

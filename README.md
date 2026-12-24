@@ -13,6 +13,7 @@
 | `internal/dns` | Bilgisayarın içindeki DNS yanıtlayıcı |
 | `internal/core` | Kuralların ve yönetici listesinin saklanması, isteklerin yanıtlanması |
 | `internal/enforce`, `internal/win`, `cmd/netguard` | Windows hizmeti: yönlendirme, filtre, [kurma ve kaldırma](docs/windows-setup.md) |
+| `packages/netguard_ui` | Yönetim ekranları (Flutter); uygulamaya sabit sürümle girer |
 | [`docs/`](docs/code-overview.md) | Kod açıklaması, [kararlar](docs/adr/README.md), elle denenecekler |
 
 ## Sınama
@@ -20,6 +21,7 @@
 ```sh
 go vet ./... && go test ./...
 GOOS=windows go vet ./...
+(cd packages/netguard_ui && flutter analyze && flutter test)
 ```
 
 Windows programı: `GOOS=windows go build -trimpath -ldflags "-X main.version=0.2.0" -o netguard.exe ./cmd/netguard`

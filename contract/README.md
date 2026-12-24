@@ -39,7 +39,7 @@ Köprü bağlanınca `netguard.hello` yollar; yanıtta `contract`, `minContract`
 | `netguard.rules.put` | yönetici, kanıtla | `list` → aynı yanıt |
 | `netguard.log.get` | yönetici, kanıtla | → `entries:[{site,reason,count,at}]`, `keepHours` |
 | `netguard.log.clear` | yönetici, kanıtla | → `{}` |
-| `netguard.managers.get` | yönetici ya da cihazın başı, kanıtla | → `managers:[{id,name,role,since}]` |
+| `netguard.managers.get` | yönetici ya da cihazın başı, kanıtla | → `managers:[{id,name,role,since}]`, `paired:[{id,name}]` (köprünün son bildirdiği eşli cihazlar) |
 | `netguard.managers.set` | aynı | `id`, `name`: görevi bu cihaza verir, öncekinden alır |
 | `netguard.managers.remove` | aynı | `id` |
 

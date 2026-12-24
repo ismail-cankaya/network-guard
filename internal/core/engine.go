@@ -64,6 +64,7 @@ type Engine struct {
 	mu       sync.Mutex
 	list     rules.List
 	managers []Manager
+	paired   []managerParams // köprünün son bildirdiği eşli cihazlar
 	log      blockLog
 	logDirty bool
 	health   Health
@@ -412,7 +413,14 @@ func (e *Engine) manage(from contract.From, m contract.Message) (any, error) {
 	if m.Method != contract.MethodManagersGet {
 		e.changed()
 	}
-	return map[string]any{"managers": append([]Manager{}, next...)}, nil
+	return e.managersResult(), nil
+}
+
+// managersResult yönetici seçilecek eşli cihazları da taşır.
+func (e *Engine) managersResult() any {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return map[string]any{"managers": append([]Manager{}, e.managers...), "paired": append([]managerParams{}, e.paired...)}
 }
 
 // isManager e.mu altında çağrılır.
@@ -455,6 +463,7 @@ func (e *Engine) devices(from contract.From, raw json.RawMessage) (any, error) {
 			}
 		}
 	}
+	e.paired = *p.Paired
 	changed := !slices.Equal(next, e.managers)
 	err := e.setManagers(next)
 	ids := []string{}

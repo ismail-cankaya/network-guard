@@ -4,6 +4,7 @@
 build/
 .gradle/
 .dart_tool/
+/packages/*/pubspec.lock
 .idea/
 *.iml
 local.properties

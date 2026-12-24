@@ -20,3 +20,12 @@ Ayrıntılı sıra: [windows-setup.md](windows-setup.md). Geri yükleme noktası
 - [ ] Yedek yol: NRPT'nin çalışmadığı bir bilgisayar (iş yeri ilkesi); kaldırınca kart ayarı eski hâlinde
 - [ ] WSL ve sanal makine
 - [ ] Defender ve SmartScreen'in imzasız dosyaya tepkisi
+
+## 0.3 — Yönetim ekranları
+
+Uzaktan kontrol 5.7.2 ile.
+
+- [ ] Bilgisayarın başında yönetici seçme, telefonda sayfayı parolayla ve parmak iziyle açma
+- [ ] YouTube'u kapatma: tarayıcıda ve telefonun aynı ağında (yalnız bilgisayar etkilenmeli); hazır sitelerin adresleri yeterli mi
+- [ ] Bilgisayarın hizmeti durunca sayfada ve bildirimde görünmesi
+- [ ] TalkBack ile sayfayı dolaşma
