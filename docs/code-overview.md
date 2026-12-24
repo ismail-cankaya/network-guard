@@ -48,5 +48,6 @@ Motorun çekirdeği, sisteme dokunmadan, bir TCP adresinde. Köprünün ve ekran
 ### `packages/netguard_ui`
 - `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler).
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.
-- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici.
+- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici, `shared.dart` ortak kurallar.
+- Bekleyenler `GuardStore`'da `pending.<cihaz>`, ortak cihazlar `shared` anahtarındadır.
 - Testler: `controller_test` gerçek motor çekirdeğine, `view_test` sahte bir cihaza karşı. `shots_test` ekran görüntüsü üretir.

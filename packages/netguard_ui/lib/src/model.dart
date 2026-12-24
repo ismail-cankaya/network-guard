@@ -30,8 +30,9 @@ class GuardStatus {
   /// Cihaz bu telefonun onay anahtarını biliyor.
   bool get hasKey => _auth['key'] == true;
 
-  /// Bu cihaz yönetici.
+  /// Bu cihaz yönetici ya da yedeği.
   bool get manager => ready ? _engine!['role'] != null : json['manager'] == true;
+  bool get backup => _engine?['role'] == 'backup';
   bool get hasManager => manager || _engine?['hasManager'] == true;
 
   /// Motorun bildiği bölümler; bilmediği ekranda görünmez.
@@ -104,6 +105,14 @@ class GuardList {
     for (final m in _list(json['passes']))
       if (GuardPass.of(m) case final p when p.until == null || p.until!.isAfter(now)) p,
   ];
+
+  /// Başka cihazlara da gönderilebilecek kurallar.
+  List<GuardEdit> shareable() => [
+    GuardEdit.mode(mode),
+    for (final s in sites) GuardEdit.site(s),
+    for (final s in _list(json['schedules'])) GuardEdit.item('schedules', '${s['id']}', s),
+    GuardEdit.protect(protect),
+  ].where((e) => e.shareable).toList();
 
   /// [edits] uygulanmış ve sırası [seq] olan yeni liste.
   GuardList next(Iterable<GuardEdit> edits, int seq) {
@@ -302,6 +311,10 @@ class GuardEdit {
   final Object? value;
 
   Json toJson() => {'field': field, 'key': ?key, 'value': value};
+
+  /// Kişiler her cihazda ayrıdır: profiller ve profile bağlı kurallar ortak olmaz.
+  bool get shareable =>
+      field != 'profiles' && ((value is Map ? (value! as Map)['profile'] : null) as String? ?? '').isEmpty;
 
   bool replaces(GuardEdit old) => field == old.field && key == old.key;
 

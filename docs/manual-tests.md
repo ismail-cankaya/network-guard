@@ -45,3 +45,10 @@ Uzaktan kontrol 5.7.2 ile.
 - [ ] Önlem açıkken Google, YouTube ve Cloudflare arkasındaki siteler olağan açılıyor (443 filtresi fazla şey kapatmıyor)
 - [ ] VPN siteleri kapalıyken bilinen birkaç VPN sitesi açılmıyor; Tailscale çalışıyor
 - [ ] Başka bir program 53 numaralı kapıyı ya da NRPT'yi bozunca telefona "uygulanamıyor" bildirimi
+
+## 0.6 — Birden çok cihaz
+
+- [ ] İki bilgisayar ortak: birinde kapatılan site ötekinde de kapanıyor; öteki kapalıyken "bekliyor", açılıp onaylanınca gidiyor
+- [ ] Değişiklik beklerken uygulamayı tümüyle kapatıp açma
+- [ ] İkinci telefonu yedek yapma, kural değiştirme, birinci telefon kapalıyken görevi devralma
+- [ ] Durdu bildirimi iki telefona da geliyor

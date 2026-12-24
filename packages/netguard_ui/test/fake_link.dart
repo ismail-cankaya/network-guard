@@ -118,4 +118,23 @@ class FakeApprover implements GuardApprover {
   Future<String?> sign(String nonce, {required String title, required String cancel}) async => signature;
 }
 
-const allFeatures = ['sites', 'log', 'allowlist', 'schedules', 'passes', 'profiles', 'person', 'check', 'protect'];
+const allFeatures = [
+  'sites',
+  'log',
+  'allowlist',
+  'schedules',
+  'passes',
+  'profiles',
+  'person',
+  'check',
+  'protect',
+  'backup',
+];
+
+class MemoryStore implements GuardStore {
+  final values = <String, String>{};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String? value) async => value == null ? values.remove(key) : values[key] = value;
+}

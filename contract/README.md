@@ -42,7 +42,7 @@ Köprü bağlanınca `netguard.hello` yollar; yanıtta `contract`, `minContract`
 | `netguard.log.get` | yönetici, kanıtla | → `entries:[{site,reason,count,at}]`, `keepHours` |
 | `netguard.log.clear` | yönetici, kanıtla | → `{}` |
 | `netguard.managers.get` | yönetici ya da cihazın başı, kanıtla | → `managers:[{id,name,role,since}]`, `paired:[{id,name}]` (köprünün son bildirdiği eşli cihazlar) |
-| `netguard.managers.set` | aynı | `id`, `name`: görevi bu cihaza verir, öncekinden alır |
+| `netguard.managers.set` | aynı | `id`, `name`, isteğe bağlı `role`: `manager` (yoksa bu) ya da `backup`. Görevi bu cihaza verir, öncekinden alır. Yedek yalnız kendini yönetici yapabilir ve kendini çıkarabilir |
 | `netguard.managers.remove` | aynı | `id` |
 
 Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşımaz).

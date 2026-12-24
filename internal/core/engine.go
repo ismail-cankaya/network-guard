@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -24,13 +25,15 @@ const (
 
 	// RoleManager, kuralları gönderen cihazdır.
 	RoleManager = "manager"
+	// RoleBackup kuralları görür ve değiştirir; yöneticinin görevini devralabilir.
+	RoleBackup = "backup"
 
 	saveLogEvery = time.Minute
 	maxPeople    = 200
 )
 
 // Features, motorun bildikleridir; ekran yalnız bunları gösterir.
-var Features = []string{"sites", "log", "allowlist", "schedules", "passes", "profiles", "person", "check", "protect"}
+var Features = []string{"sites", "log", "allowlist", "schedules", "passes", "profiles", "person", "check", "protect", "backup"}
 
 // Manager, kuralları değiştirebilen eşli cihazdır.
 type Manager struct {
@@ -478,18 +481,39 @@ func (e *Engine) manage(from contract.From, m contract.Message) (any, error) {
 	} else if !from.Proof {
 		return nil, fail(contract.CodeProof, "parola gerekli")
 	}
-	var p managerParams
+	var p struct {
+		managerParams
+		Role string `json:"role"`
+	}
 	if m.Method != contract.MethodManagersGet && (json.Unmarshal(m.Params, &p) != nil || !p.valid()) {
 		return nil, fail(contract.CodeInvalid, "id ve name gerekli")
+	}
+	if p.Role == "" {
+		p.Role = RoleManager
+	}
+	if p.Role != RoleManager && p.Role != RoleBackup {
+		return nil, fail(contract.CodeInvalid, "role")
+	}
+	// Yedek yalnız kendisi için karar verir: görevi devralır ya da yedeklikten çıkar.
+	if !from.Local && m.Method != contract.MethodManagersGet && e.roleOf(from.ID) == RoleBackup && p.ID != from.ID {
+		return nil, fail(contract.CodeForbidden, "yedek yönetici başkasını seçemez")
 	}
 	e.mu.Lock()
 	next := slices.Clone(e.managers)
 	switch m.Method {
 	case contract.MethodManagersSet:
-		if e.isManager(p.ID) {
+		i := slices.IndexFunc(next, func(x Manager) bool { return x.ID == p.ID })
+		if i >= 0 && next[i].Role == p.Role {
 			break
 		}
-		next = []Manager{{ID: p.ID, Name: p.Name, Role: RoleManager, Since: e.o.Now().UTC().Truncate(time.Second)}}
+		if p.Role == RoleBackup && !slices.ContainsFunc(next, func(x Manager) bool { return x.Role == RoleManager && x.ID != p.ID }) {
+			e.mu.Unlock()
+			return nil, fail(contract.CodeInvalid, "yedekten önce yönetici gerekir")
+		}
+		// Her görevde tek cihaz vardır; eskisi listeden çıkar.
+		next = slices.DeleteFunc(next, func(x Manager) bool { return x.ID == p.ID || x.Role == p.Role })
+		next = append(next, Manager{ID: p.ID, Name: p.Name, Role: p.Role, Since: e.o.Now().UTC().Truncate(time.Second)})
+		slices.SortFunc(next, func(a, b Manager) int { return strings.Compare(b.Role, a.Role) }) // önce yönetici
 	case contract.MethodManagersRemove:
 		next = slices.DeleteFunc(next, func(x Manager) bool { return x.ID == p.ID })
 	}
@@ -509,11 +533,6 @@ func (e *Engine) managersResult() any {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return map[string]any{"managers": append([]Manager{}, e.managers...), "paired": append([]managerParams{}, e.paired...)}
-}
-
-// isManager e.mu altında çağrılır.
-func (e *Engine) isManager(id string) bool {
-	return slices.ContainsFunc(e.managers, func(x Manager) bool { return x.ID == id })
 }
 
 // setManagers e.mu altında çağrılır.

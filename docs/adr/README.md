@@ -21,3 +21,5 @@ Dizin `index.sh` ile üretilir.
 | [0015](0015-profiles.md) | Profiller cihazdaki kişiye bağlanır |
 | [0016](0016-allowlist-and-check.md) | Yalnız izinliler kipi ve "site neden kapalı" |
 | [0017](0017-bypass-protection.md) | Şifreli DNS ve VPN önlemleri |
+| [0018](0018-backup-manager.md) | Yedek yönetici |
+| [0019](0019-shared-rules-and-waiting-changes.md) | Ortak kurallar ve bekleyen değişiklikler telefonda tutulur |

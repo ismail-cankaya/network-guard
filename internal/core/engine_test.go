@@ -317,3 +317,57 @@ func TestSecureDNSNotLogged(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+func TestBackupManager(t *testing.T) {
+	e := open(t, t.TempDir(), newClock())
+	setup(t, e)
+	tablet := contract.From{ID: "tel-2", Name: "Tablet", Proof: true}
+	who := func() string {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		s := ""
+		for _, m := range e.managers {
+			s += m.ID + ":" + m.Role + " "
+		}
+		return s
+	}
+	set := func(from contract.From, p string) *contract.Error {
+		return call(t, e, from, contract.MethodManagersSet, p).Error
+	}
+	if set(phone, `{"id":"tel-1","name":"T","role":"backup"}`) == nil {
+		t.Error("tek yönetici kendini yedek yaptı")
+	}
+	if set(phone, `{"id":"tel-2","name":"T","role":"x"}`) == nil {
+		t.Error("bilinmeyen görev")
+	}
+	must(t, call(t, e, phone, contract.MethodManagersSet, `{"id":"tel-2","name":"Tablet","role":"backup"}`))
+	if s := who(); s != "tel-1:manager tel-2:backup " {
+		t.Error(s)
+	}
+	must(t, call(t, e, tablet, contract.MethodRulesGet, `{}`))
+	if c := call(t, e, tablet, contract.MethodManagersRemove, `{"id":"tel-1","name":"x"}`).Error; c == nil || c.Code != contract.CodeForbidden {
+		t.Error("yedek yöneticiyi çıkardı")
+	}
+	if c := set(tablet, `{"id":"tel-3","name":"x"}`); c == nil || c.Code != contract.CodeForbidden {
+		t.Error("yedek başkasını seçti")
+	}
+	must(t, call(t, e, phone, contract.MethodManagersSet, `{"id":"tel-3","name":"Üç","role":"backup"}`))
+	if s := who(); s != "tel-1:manager tel-3:backup " {
+		t.Error("yedek değişmedi:", s)
+	}
+	must(t, call(t, e, phone, contract.MethodManagersSet, `{"id":"tel-2","name":"Tablet"}`))
+	if s := who(); s != "tel-2:manager tel-3:backup " {
+		t.Error("devredince yedek kalmalı:", s)
+	}
+	must(t, call(t, e, contract.From{ID: "tel-3", Proof: true}, contract.MethodManagersSet, `{"id":"tel-3","name":"Üç"}`))
+	if s := who(); s != "tel-3:manager " {
+		t.Error("devralınmadı:", s)
+	}
+	// Yönetici eşleşmeden çıkarsa yedek kalır ve devralabilir.
+	must(t, call(t, e, contract.From{ID: "tel-3", Proof: true}, contract.MethodManagersSet, `{"id":"tel-1","name":"Bir","role":"backup"}`))
+	must(t, call(t, e, contract.From{Bridge: true}, contract.MethodDevices, `{"paired":[{"id":"tel-1","name":"Bir"}]}`))
+	must(t, call(t, e, phone, contract.MethodManagersSet, `{"id":"tel-1","name":"Bir"}`))
+	if s := who(); s != "tel-1:manager " {
+		t.Error(s)
+	}
+}

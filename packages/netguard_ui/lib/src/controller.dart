@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -19,10 +20,21 @@ enum GuardDelivery {
 
 /// Tek bir cihazın Güvenlik ağı. [local]: ekran, denetlenen cihazın kendisinde açık.
 class GuardController extends ChangeNotifier {
-  GuardController(this.link, {this.approver, this.local = false}) {
+  GuardController(this.link, {this.id = '', this.approver, this.store, this.local = false}) {
     _sub = link.changes.listen((_) => unawaited(refresh()), onError: (Object _) {});
+    unawaited(_loaded = _load());
     unawaited(refresh());
   }
+
+  /// Cihazın eşleşme kimliği.
+  final String id;
+
+  /// Yoksa bekleyenler ekran kapanınca kaybolur.
+  final GuardStore? store;
+  late final Future<void> _loaded;
+
+  /// Süreli izin bundan uzun beklerse gönderilmez: günler sonra başlaması beklenmez.
+  static const passWait = Duration(hours: 1);
 
   final GuardLink link;
   final GuardApprover? approver;
@@ -42,11 +54,19 @@ class GuardController extends ChangeNotifier {
   List<GuardPerson> people = const [];
   String? profile;
   final _pending = <GuardEdit>[];
+  final _since = <GuardEdit, DateTime>{};
   bool _sending = false;
+
+  /// Cihazın kabul etmediği son değişikliğin nedeni.
+  GuardException? rejected;
+
+  /// Kullanıcının bu ekranda yaptığı değişiklikler ([queue] ile gelenler değil).
+  void Function(List<GuardEdit> edits)? edited;
 
   /// Ekranda görünen liste: cihazdaki ile gönderilmeyi bekleyenler.
   GuardList? get list => _list?.next(_pending, _list!.seq);
   bool get waiting => _pending.isNotEmpty;
+  int get waitingCount => _pending.length;
   bool get unlocked => status?.unlocked ?? false;
   GuardHealth get health => _health ?? status?.health ?? const GuardHealth(false, null);
   GuardDelivery get delivery =>
@@ -68,11 +88,15 @@ class GuardController extends ChangeNotifier {
   Future<void> refresh() async {
     try {
       _take(await link.call('netguard.status'));
-      if (unlocked && status!.manager && status!.ready) await _read();
+      final s = status!;
+      if (s.ready && s.hasManager && !s.manager) await discard(); // görev başkasına geçti
+      if (unlocked && s.manager && s.ready) await _read();
     } on GuardException catch (e) {
       error = e;
       _changed();
+      return;
     }
+    if (waiting) await _tryFlush(); // bağlantı geri geldi
   }
 
   void _take(Json m) {
@@ -106,6 +130,7 @@ class GuardController extends ChangeNotifier {
   Future<void> _unlock(Json proof) async {
     _take(await link.call('netguard.unlock', proof));
     if (status!.manager && status!.ready) await _read();
+    await _loaded;
     await flush();
   }
 
@@ -138,14 +163,82 @@ class GuardController extends ChangeNotifier {
 
   /// Değişikliği hemen gösterir ve yollar. Cihaza ulaşılamazsa bekler; reddedilirse geri alınır.
   Future<void> editAll(List<GuardEdit> edits) async {
+    _put(edits);
+    edited?.call(edits);
+    await flush();
+  }
+
+  /// Başka bir cihazın sayfasında yapılan ortak değişiklik: gidebilirse gider, gidemezse bekler.
+  Future<void> queue(List<GuardEdit> edits) async {
+    await _loaded;
+    _put(edits);
+    await _tryFlush();
+  }
+
+  /// Bekleyenleri siler.
+  Future<void> discard() async {
+    await _loaded;
+    if (_pending.isEmpty) return;
+    _pending.clear();
+    await _saved();
+    _changed();
+  }
+
+  void _put(List<GuardEdit> edits, [DateTime? since]) {
     for (final e in edits) {
       _pending
         ..removeWhere(e.replaces)
         ..add(e);
+      _since[e] = since ?? DateTime.now();
+    }
+    rejected = null;
+    unawaited(_saved());
+    _changed();
+  }
+
+  Future<void> _tryFlush() async {
+    try {
+      await flush();
+    } on GuardException catch (e) {
+      if (!e.later) rejected = e;
+      _changed();
+    }
+  }
+
+  String get _key => 'pending.$id';
+
+  Future<void> _load() async {
+    final v = await store?.read(_key);
+    if (v == null || _disposed) return;
+    final old = <(GuardEdit, DateTime)>[
+      for (final m in jsonDecode(v) as List)
+        if ((m as Map).cast<String, Object?>() case final e)
+          (GuardEdit.fromJson(e), DateTime.parse(e['since']! as String)),
+    ];
+    for (final (e, at) in old) {
+      if (_pending.any((n) => n.replaces(e))) continue; // o arada yenisi yapıldı
+      _pending.add(e);
+      _since[e] = at;
     }
     _changed();
-    await flush();
   }
+
+  Future<void> _saves = Future.value();
+  Future<void> _saved() {
+    _since.removeWhere((e, _) => !_pending.contains(e));
+    final s = store;
+    if (s == null) return Future.value();
+    final v = _pending.isEmpty
+        ? null
+        : jsonEncode([
+            for (final e in _pending) {...e.toJson(), 'since': _since[e]!.toUtc().toIso8601String()},
+          ]);
+    return _saves = _saves.then((_) => s.write(_key, v), onError: (Object _) => s.write(_key, v));
+  }
+
+  void _dropOldPasses() => _pending.removeWhere(
+    (e) => e.field == 'passes' && e.value != null && DateTime.now().difference(_since[e]!) > passWait,
+  );
 
   /// Kayıttaki [site]'ye izin verir: o anki kişinin kendi "Yalnız izinliler" kipi varsa onun
   /// profiline, yoksa herkesin listesine.
@@ -158,8 +251,10 @@ class GuardController extends ChangeNotifier {
 
   /// Bekleyenleri cihazdaki listenin üstüne koyup yollar.
   Future<void> flush() async {
-    if (_sending || _list == null) return;
+    await _loaded;
+    if (_sending || _list == null || _pending.isEmpty) return;
     _sending = true;
+    _dropOldPasses();
     try {
       for (var tries = 0; _pending.isNotEmpty; tries++) {
         final batch = [..._pending];
@@ -179,6 +274,7 @@ class GuardController extends ChangeNotifier {
       }
     } finally {
       _sending = false;
+      unawaited(_saved());
       _changed();
     }
   }
@@ -192,11 +288,12 @@ class GuardController extends ChangeNotifier {
   Future<void> clearLog() => link.call('netguard.log.clear');
 
   Future<List<GuardDevice>> devices() async => GuardDevice.listOf(await link.call('netguard.managers.get'));
-  Future<void> setManager(String id) => _manage('netguard.managers.set', id);
-  Future<void> removeManager(String id) => _manage('netguard.managers.remove', id);
+  Future<void> setManager(String id) => _manage('netguard.managers.set', {'id': id});
+  Future<void> setBackup(String id) => _manage('netguard.managers.set', {'id': id, 'role': 'backup'});
+  Future<void> removeManager(String id) => _manage('netguard.managers.remove', {'id': id});
 
-  Future<void> _manage(String method, String id) async {
-    await link.call(method, {'id': id});
+  Future<void> _manage(String method, Json params) async {
+    await link.call(method, params);
     await refresh();
   }
 }

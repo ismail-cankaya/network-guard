@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'controller.dart';
+
 /// Bir cihazdaki motora giden yol. Uygulama kendi şifreli bağlantısıyla sağlar.
 abstract interface class GuardLink {
   /// `netguard.*` isteği; yapılamazsa [GuardException].
@@ -22,6 +24,22 @@ abstract interface class GuardApprover {
 
   /// [nonce] için imza; null: vazgeçildi. Anahtar geçersizse [GuardException].
   Future<String?> sign(String nonce, {required String title, required String cancel});
+}
+
+/// Telefonda küçük metinler saklar: gönderilmeyi bekleyen değişiklikler ve ortak cihazlar.
+abstract interface class GuardStore {
+  Future<String?> read(String key);
+
+  /// null: sil.
+  Future<void> write(String key, String? value);
+}
+
+/// Bu telefonun eşli olduğu öteki cihazlar.
+abstract interface class GuardPeers {
+  List<({String id, String name})> get others;
+
+  /// Yeni denetleyici; kapatmak isteyenin işidir.
+  GuardController open(String id);
 }
 
 /// İsteğin neden yapılamadığı. [message] kullanıcıya gösterilebilir.

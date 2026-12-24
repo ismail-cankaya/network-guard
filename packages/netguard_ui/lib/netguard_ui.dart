@@ -6,4 +6,5 @@ export 'src/controller.dart';
 export 'src/domain.dart' show normalizeSite, isWideSuffix;
 export 'src/link.dart';
 export 'src/model.dart';
+export 'src/shared.dart' show GuardShare;
 export 'src/view.dart' show GuardView;

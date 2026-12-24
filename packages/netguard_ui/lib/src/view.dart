@@ -11,6 +11,7 @@ import 'passes.dart';
 import 'profiles.dart';
 import 'protect.dart';
 import 'schedules.dart';
+import 'shared.dart';
 import 'log.dart';
 import 'sites.dart';
 import 'texts.dart';
@@ -18,8 +19,11 @@ import 'widgets.dart';
 
 /// Bir cihazın Güvenlik ağı sayfası. Kaydırma ve başlık uygulamanındır.
 class GuardView extends StatefulWidget {
-  const GuardView({super.key, required this.controller});
+  const GuardView({super.key, required this.controller, this.peers});
   final GuardController controller;
+
+  /// Verilirse kurallar öteki cihazlarla ortak olabilir.
+  final GuardPeers? peers;
 
   @override
   State<GuardView> createState() => _GuardViewState();
@@ -31,10 +35,19 @@ class _GuardViewState extends State<GuardView> {
 
   GuardController get c => widget.controller;
 
+  late final GuardShare? _share = widget.peers == null ? null : GuardShare(c, widget.peers!);
+
   @override
   void initState() {
     super.initState();
+    _share;
     unawaited(_checkKey());
+  }
+
+  @override
+  void dispose() {
+    _share?.dispose();
+    super.dispose();
   }
 
   Future<void> _checkKey() async {
@@ -53,7 +66,9 @@ class _GuardViewState extends State<GuardView> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _unlock({bool password = false}) => _run(() async {
+  Future<void> _unlock({bool password = false}) => _run(() => _open(c, password: password));
+
+  Future<void> _open(GuardController c, {bool password = false}) async {
     if (!password && await c.unlockWithKey(title: 'Güvenlik ağını aç', cancel: 'Parola kullan')) return;
     if (!mounted) return;
     await showDialog<bool>(
@@ -65,7 +80,7 @@ class _GuardViewState extends State<GuardView> {
         submit: (p, account) => c.unlock(p, account: account),
       ),
     );
-  });
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -89,6 +104,7 @@ class _GuardViewState extends State<GuardView> {
           Center(
             child: FilledButton(onPressed: c.refresh, child: const Text('Yeniden dene')),
           ),
+        if (c.waiting) _waiting(false),
       ];
     }
     return [
@@ -125,11 +141,22 @@ class _GuardViewState extends State<GuardView> {
             ),
           ],
         ),
+      if (c.waiting && !s.unlocked) _waiting(s.ready),
       if (s.ready && (s.manager || c.local) && !s.unlocked) _lock(s),
       if (s.ready && c.local && s.unlocked) ManagersView(controller: c),
       if (s.ready && s.manager && s.unlocked) ..._rules(context, s),
     ];
   }
+
+  Widget _waiting(bool ready) => Group(
+    children: [
+      GuardRow(
+        icon: Icons.schedule,
+        title: '${c.waitingCount} değişiklik bekliyor',
+        subtitle: ready ? 'Göndermek için açın.' : 'Cihaza ulaşılınca bu sayfadan gönderilir.',
+      ),
+    ],
+  );
 
   Widget? _notice(GuardStatus s) {
     final danger = Theme.of(context).colorScheme.error;
@@ -206,6 +233,13 @@ class _GuardViewState extends State<GuardView> {
               title: 'Kurallar okunamadı',
               subtitle: 'Cihazdaki kural dosyası bozulmuştu; kuralları yeniden ekleyin.',
             ),
+          if (c.rejected case final e?)
+            GuardRow(
+              icon: Icons.warning_amber,
+              iconColor: scheme.error,
+              title: 'Bekleyen değişiklik yapılamadı',
+              subtitle: e.message,
+            ),
           Semantics(
             liveRegion: true,
             child: GuardRow(
@@ -247,6 +281,8 @@ class _GuardViewState extends State<GuardView> {
       if (s.features.contains('schedules')) SchedulesGroup(controller: c, onRun: _run),
       if (s.features.contains('profiles')) ProfilesGroup(controller: c, onRun: _run),
       if (s.features.contains('protect')) ProtectGroup(controller: c, onRun: _run),
+      if (_share case final h? when h.peers.others.isNotEmpty)
+        SharedGroup(share: h, unlock: (x) => _run(() => _open(x))),
       Group(
         children: [
           if (s.features.contains('check'))
@@ -269,7 +305,7 @@ class _GuardViewState extends State<GuardView> {
           GuardRow(
             icon: Icons.admin_panel_settings_outlined,
             title: 'Yönetici',
-            subtitle: 'Kuralları bu cihaz gönderiyor',
+            subtitle: s.backup ? 'Bu cihaz yedek yönetici' : 'Kuralları bu cihaz gönderiyor',
             onTap: () => pushGuardPage(context, 'Yönetici', ManagersView(controller: c)),
           ),
           if (_keyReady && !s.hasKey)

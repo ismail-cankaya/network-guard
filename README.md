@@ -24,7 +24,7 @@ GOOS=windows go vet ./...
 (cd packages/netguard_ui && flutter analyze && flutter test)
 ```
 
-Windows programı: `GOOS=windows go build -trimpath -ldflags "-X main.version=0.5.0" -o netguard.exe ./cmd/netguard`
+Windows programı: `GOOS=windows go build -trimpath -ldflags "-X main.version=0.6.0" -o netguard.exe ./cmd/netguard`
 
 Kullanılan kitaplıklar: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
