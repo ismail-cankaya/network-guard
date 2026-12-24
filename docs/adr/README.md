@@ -11,3 +11,7 @@ Dizin `index.sh` ile üretilir.
 | [0005](0005-contract.md) | Sözleşme: satır satır JSON, sürüm ve örnekler |
 | [0006](0006-managers-and-sequence.md) | Yönetici, kanıt ve sıra numarası |
 | [0007](0007-block-log.md) | Kayıt: yalnız kapatılan siteler, 24 saat |
+| [0008](0008-windows-redirect.md) | Windows yönlendirmesi: önce NRPT, sonra kart ayarı |
+| [0009](0009-direct-dns-filter.md) | Doğrudan DNS'i oturuma bağlı filtre kapatır |
+| [0010](0010-local-pipe.md) | Köprü, yalnız SYSTEM'in açabildiği yerel kanaldır |
+| [0011](0011-fail-open.md) | Motor durursa internet açık kalır |

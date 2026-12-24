@@ -12,13 +12,19 @@
 | `internal/rules` | Kural motoru: bir site açık mı, kapalı mı |
 | `internal/dns` | Bilgisayarın içindeki DNS yanıtlayıcı |
 | `internal/core` | Kuralların ve yönetici listesinin saklanması, isteklerin yanıtlanması |
+| `internal/enforce`, `internal/win`, `cmd/netguard` | Windows hizmeti: yönlendirme, filtre, [kurma ve kaldırma](docs/windows-setup.md) |
 | [`docs/`](docs/code-overview.md) | Kod açıklaması, [kararlar](docs/adr/README.md), elle denenecekler |
 
 ## Sınama
 
 ```sh
 go vet ./... && go test ./...
+GOOS=windows go vet ./...
 ```
+
+Windows programı: `GOOS=windows go build -trimpath -ldflags "-X main.version=0.2.0" -o netguard.exe ./cmd/netguard`
+
+Kullanılan kitaplıklar: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
 ## Kurallar
 

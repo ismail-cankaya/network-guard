@@ -4,3 +4,19 @@ Buradakiler bulutta denenemez; işaretlenmemiş satır **denenmemiş** demektir.
 
 ## 0.1 — Kural motoru
 Cihazda bir şey yok.
+
+## 0.2 — Windows hizmeti
+
+Ayrıntılı sıra: [windows-setup.md](windows-setup.md). Geri yükleme noktası oluşturmadan başlamayın.
+
+- [ ] `netguard try example.com 2`: example.com açılmıyor, öteki siteler açılıyor; süre bitince example.com yeniden açılıyor
+- [ ] Deneme sürerken Ctrl+C ve ayrıca pencereyi kapatma: internet çalışıyor, `netguard status` "Yönlendirme yazılı: hayır"
+- [ ] Deneme sürerken `nslookup example.org 8.8.8.8` yanıt almıyor (filtre), bitince alıyor
+- [ ] `install`, bilgisayarı yeniden başlatma, `uninstall`: her adımdan sonra internet çalışıyor
+- [ ] Hizmet çalışırken Görev Yöneticisi'nden üç kez sonlandırma: internet açık kalıyor
+- [ ] Wi-Fi değiştirme, uyku ve uyanma, telefonun internet paylaşımı
+- [ ] Otel tipi giriş sayfası isteyen ağ
+- [ ] Tailscale açıkken: `*.ts.net` adları ve uzaktan kontrol bağlantısı
+- [ ] Yedek yol: NRPT'nin çalışmadığı bir bilgisayar (iş yeri ilkesi); kaldırınca kart ayarı eski hâlinde
+- [ ] WSL ve sanal makine
+- [ ] Defender ve SmartScreen'in imzasız dosyaya tepkisi

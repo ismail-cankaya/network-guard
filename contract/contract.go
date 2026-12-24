@@ -14,6 +14,9 @@ const (
 
 	// MaxMessage, tek satırın (mesajın) üst sınırıdır.
 	MaxMessage = 1 << 20
+
+	// Pipe, Windows'taki yerel kanaldır; yalnız sistem hizmetleri açabilir.
+	Pipe = `\\.\pipe\netguard-engine`
 )
 
 // Vectors, iki tarafın sınandığı örnekler.

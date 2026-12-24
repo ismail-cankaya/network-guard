@@ -4,14 +4,14 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"net"
+	"io"
 	"sync"
 
 	"networkguard/contract"
 )
 
 // Serve bir köprü bağlantısını yanıtlar: satır başına bir JSON zarfı. Bağlantı kapanınca döner.
-func (e *Engine) Serve(ctx context.Context, c net.Conn) {
+func (e *Engine) Serve(ctx context.Context, c io.ReadWriteCloser) {
 	defer c.Close()
 	defer context.AfterFunc(ctx, func() { c.Close() })()
 	var mu sync.Mutex

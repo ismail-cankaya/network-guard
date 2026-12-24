@@ -51,7 +51,9 @@ type Options struct {
 	Version  string
 	Platform string // "windows" ya da "android"
 	Now      func() time.Time
-	Log      *slog.Logger
+	// RulesChanged yeni liste kaydedilince çağrılır (nil olabilir).
+	RulesChanged func()
+	Log          *slog.Logger
 }
 
 // Engine, motorun durumudur.
@@ -79,6 +81,9 @@ func Open(o Options) (*Engine, error) {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
 	e := &Engine{o: o, f: files{o.Dir}, list: rules.Default(), subs: map[int]func(contract.Message){}}
+	if o.RulesChanged == nil {
+		e.o.RulesChanged = func() {}
+	}
 	var raw json.RawMessage
 	bad, err := e.f.load(fileRules, &raw)
 	if err != nil {
@@ -151,6 +156,19 @@ func (e *Engine) Blocked(name string) bool {
 	}
 	return d.Block
 }
+
+// Log motorun günlüğüdür.
+func (e *Engine) Log() *slog.Logger { return e.o.Log }
+
+// Engaged: sorguların denetlenmesi gerekiyor. Hiç liste gelmediyse ve "Serbest"
+// kipinde sisteme hiç dokunulmaz.
+func (e *Engine) Engaged() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return engaged(e.list)
+}
+
+func engaged(l rules.List) bool { return l.Seq > 0 && l.Mode != rules.ModeFree }
 
 // SetHealth uygulanma durumunu yazar; değiştiyse köprüye bildirir.
 func (e *Engine) SetHealth(h Health) {
@@ -333,8 +351,12 @@ func (e *Engine) put(raw json.RawMessage) (any, error) {
 		e.mu.Unlock()
 		return nil, err
 	}
+	if !engaged(e.list) && engaged(l) {
+		e.health = Health{} // yönlendirme daha kurulmadı; "uygulandı" denmesin
+	}
 	e.list, e.lost = l, false
 	e.mu.Unlock()
+	e.o.RulesChanged()
 	e.changed()
 	return e.rulesResult(), nil
 }

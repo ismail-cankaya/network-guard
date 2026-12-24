@@ -1,7 +1,7 @@
 # Kod açıklaması
 
 ## Özet
-Motor üç katmandır: **kural** (`internal/rules`, saf kod), **DNS** (`internal/dns`) ve ikisini saklama ve sözleşmeyle birleştiren **çekirdek** (`internal/core`). İşletim sistemine dokunan bölüm ayrıdır.
+Motorun ortak bölümü üç katmandır: **kural** (`internal/rules`, saf kod), **DNS** (`internal/dns`) ve ikisini saklama ve sözleşmeyle birleştiren **çekirdek** (`internal/core`). `internal/enforce` sorguların buraya gelmesini sağlar ve sınar; Windows'a dokunan kod `internal/win`'dedir.
 
 Bir sorgunun yolu: program site adını sorar → yanıtlayıcı soruyu çözer → `Engine.Blocked` listeye bakar → kapalıysa "böyle bir ad yok", değilse olağan DNS sunucusunun yanıtı.
 
@@ -24,3 +24,18 @@ Zarf, metot adları, hata kodları; `vectors` ve `data` programın içine gömü
 ### `internal/core`
 - Dosyalar: `rules.json`, `managers.json`, `blocked.json`. Yazma geçici dosya ve yeniden adlandırmayla yapılır. Bozuk dosya `.bad` olur, motor boş listeyle açılır ve yönetici bunu görür.
 - `Engine.Serve`: köprü bağlantısı. Köprü okumazsa olaylar düşer, motor beklemez.
+
+### `internal/enforce`
+Yönlendirmenin sahibi. İşletim sistemine dokunan her şey `Options` ile verilir; sıralama ve geri alma sahte bir bilgisayarda denenir.
+- `step`: yanıtlayıcı → yönlendirme → denetim sorgusu → filtre. `release`: tersi.
+- `probe`: rastgele bir ad sistemin çözücüsüne sorulur; `Seen` onu yanıtlayıcıda görürse yol çalışıyor.
+- `checkEvery` 1 dk, `retryAfter` 10 dk (her deneme interneti kısa süre etkiler).
+
+### `internal/win`
+- `nrpt_windows.go`: "bütün adlar bize" kuralı. `adapter_windows.go`: yedek yol ve `adapters.json` yedeği.
+- `filter_windows.go`: doğrudan DNS filtresi. `net_windows.go`: olağan sunucular, ağ değişimi (2 sn birleştirilir).
+- `install_windows.go`: kurma, güncelleme, kaldırma; veri klasörünün izinleri. `run_windows.go`: hepsini birleştirir.
+- Kayıt defterine yazan testler yalnız `NETGUARD_SANDBOX` verilince çalışır.
+
+### `cmd/netguard`
+Hizmetin kendisi ve komut satırı.

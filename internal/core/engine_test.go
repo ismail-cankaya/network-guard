@@ -20,7 +20,10 @@ func (c *clock) now() time.Time { return c.t }
 
 func open(t *testing.T, dir string, c *clock) *Engine {
 	t.Helper()
-	e, err := Open(Options{Dir: dir, Version: "0.0.0", Platform: "test", Now: c.now})
+	var e *Engine
+	var err error
+	e, err = Open(Options{Dir: dir, Version: "0.0.0", Platform: "test", Now: c.now,
+		RulesChanged: func() { e.SetHealth(Health{Active: true}) }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,5 +202,32 @@ func TestNotAppliedWhileInactive(t *testing.T) {
 	}
 	if s := string(must(t, call(t, e, phone, contract.MethodStatus, `{}`)).Result); !strings.Contains(s, `"applied":false`) {
 		t.Error(s)
+	}
+}
+
+// Serbest kipte ve hiç liste gelmemişken sisteme dokunulmaz; liste uygulanmadan "uygulandı" denmez.
+func TestEngaged(t *testing.T) {
+	calls := 0
+	e, err := Open(Options{Dir: t.TempDir(), RulesChanged: func() { calls++ }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.SetHealth(Health{Active: true})
+	put := func(list string) {
+		t.Helper()
+		if _, err := e.put(json.RawMessage(`{"list":` + list + `}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e.Engaged() {
+		t.Error("liste gelmeden devrede")
+	}
+	put(`{"seq":1,"mode":"free","sites":[]}`)
+	if e.Engaged() || !e.health.Active {
+		t.Error("serbest kipte devrede")
+	}
+	put(`{"seq":2,"mode":"closed","sites":[]}`)
+	if !e.Engaged() || e.health.Active || calls != 2 {
+		t.Errorf("devrede %v, sağlık %+v, çağrı %d", e.Engaged(), e.health, calls)
 	}
 }

@@ -4,7 +4,7 @@ Uzaktan kontrol (köprü) ile motor arasındaki tek bağ budur; iki depo birbiri
 
 ## Taşıma ve zarf
 
-Yerel kanaldan UTF-8 JSON, satır başına bir mesaj, en çok 1 MiB. Android'de aynı metin Binder ile gider.
+Yerel kanaldan UTF-8 JSON, satır başına bir mesaj, en çok 1 MiB. Windows'ta kanalın adı `\\.\pipe\netguard-engine`; yalnız SYSTEM açabilir. Köprü, karşısındakinin de SYSTEM olduğunu denetler. Android'de aynı metin Binder ile gider.
 
 ```json
 {"v":1,"id":7,"method":"netguard.rules.get","from":{"id":"…","name":"Telefon","proof":true},"params":{}}
@@ -74,3 +74,14 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 | `dns.json` | DNS iletileri |
 
 `data/` motorların ortak listeleridir.
+
+## `health.problem`
+
+| Değer | Anlamı |
+|---|---|
+| (yok) | Sorun yok |
+| `port` | DNS yanıtlayıcı açılamadı; kurallar uygulanmıyor |
+| `redirect` | Sistem sorguları motora yollamıyor; kurallar uygulanmıyor, internet açık |
+| `direct_dns` | Kurallar uygulanıyor, ama programların doğrudan DNS'i kapatılamadı |
+
+Bilinmeyen değer "uygulanamıyor" diye gösterilir. "Serbest" kipinde `active` doğrudur: istenen bir şey yoktur.
