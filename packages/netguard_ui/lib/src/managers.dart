@@ -99,6 +99,8 @@ class _ManagersViewState extends State<ManagersView> {
     final s = c.status;
     final backups = s?.features.contains('backup') ?? false;
     final iAmBackup = !c.local && (s?.backup ?? false);
+    // Görevi kendi uygulaması bırakır; köprünün parolası yetmez.
+    final byApp = !c.own && devices.any((d) => d.id == 'app' && d.role == 'manager');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -129,13 +131,23 @@ class _ManagersViewState extends State<ManagersView> {
                     onPressed: () => _set(d),
                     child: Text(tx('Görevi devral', 'Take over')),
                   ),
-                  _ when iAmBackup => null,
+                  _ when iAmBackup || byApp => null,
                   _ => _menu(d, backups),
                 },
               ),
           ],
         ),
-        if (backups)
+        if (byApp)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+            child: Text(
+              tx(
+                'Kuralları cihazdaki Güvenlik ağı uygulaması yönetiyor. Yöneticiyi oradan değiştirin ya da orada “Bırak” deyin.',
+                'The Network Guard app on the device manages the rules. Change the manager there, or press “Release” there.',
+              ),
+            ),
+          ),
+        if (backups && !byApp)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(

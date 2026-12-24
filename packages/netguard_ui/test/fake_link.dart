@@ -23,6 +23,7 @@ class FakeLink implements GuardLink {
 
   String state;
   String? update;
+  bool byApp = false;
   bool manager, hasManager, unlocked, parentPassword, key, ownPassword;
   Map<String, Object?> health;
   List<String> features;
@@ -61,7 +62,10 @@ class FakeLink implements GuardLink {
 
   Map<String, Object?> get _devices => {
     'managers': [
-      if (hasManager) {'id': 'tel-1', 'name': 'Telefon', 'role': 'manager'},
+      if (byApp)
+        {'id': 'app', 'name': 'Uygulama', 'role': 'manager'}
+      else if (hasManager)
+        {'id': 'tel-1', 'name': 'Telefon', 'role': 'manager'},
     ],
     'paired': [
       {'id': 'tel-1', 'name': 'Telefon'},

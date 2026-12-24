@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netguard_ui/netguard_ui.dart';
+import 'package:netguard_ui/src/managers.dart';
 
 import 'fake_link.dart';
 
@@ -99,5 +100,22 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Bırak'));
     await t.pumpAndSettle();
     expect(link.calls.map((x) => x.$1), contains('netguard.managers.remove'));
+  });
+
+  testWidgets('kendi uygulaması yönetirken Uzaktan Kontrol yönetici değiştirmez', (t) async {
+    final c = GuardController(FakeLink(manager: false)..byApp = true, local: true);
+    addTearDown(c.dispose);
+    await c.refresh();
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ManagersView(controller: c)),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Uygulama'), findsOneWidget);
+    expect(find.text('Tablet'), findsOneWidget);
+    expect(find.textContaining('oradan değiştirin'), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
   });
 }
