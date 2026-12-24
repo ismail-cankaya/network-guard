@@ -32,6 +32,7 @@ func (r *Engine) Run(ctx context.Context) error {
 	restore := func() { _ = enforce.Restore(append(redirects, browsers), log) }
 	var enf *enforce.Enforcer
 	r.Options.RulesChanged = func() { Flush(); enf.Poke() } // önbellekteki yanıt eski kuralı yaşatmasın
+	r.Options.Zones = &Zones{}
 	e, err := core.Open(r.Options)
 	if err != nil {
 		restore()
@@ -66,10 +67,7 @@ func (r *Engine) Run(ctx context.Context) error {
 		Log: log,
 	})
 	if r.Pipe {
-		if err := ServePipe(ctx, e); err != nil {
-			restore()
-			return err
-		}
+		go ServePipe(ctx, e)
 	}
 	saver := make(chan struct{})
 	go func() { e.Run(ctx); close(saver) }()

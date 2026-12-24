@@ -99,3 +99,7 @@ Uzaktan kontrol 5.7.4 ile. Önce sürüm yayımlanmalı: [release.md](release.md
 - [ ] Windows: temiz kurulumda ve 1.0.0'ın üstüne kurulumda veri klasörü yalnız yöneticiye ve sisteme açık
 - [ ] Android: Serbest'e alıp hemen "Yasaklılar kapalı"ya dönme (art arda birkaç kez): VPN yeniden açılıyor
 - [ ] Android: başka bir VPN açıkken uygulama güncellenince o VPN açık kalıyor
+- [ ] Windows ve Android: saat kuralı varken cihazın saat dilimi değişince kural kaymıyor, yöneticiye uyarı geliyor; Windows'ta yeniden başlatınca da
+- [ ] Windows ve Android: bir saat kuralı değiştirilince yeni dilim geçerli oluyor, uyarı kalkıyor
+- [ ] Windows: uzaktan kontrol hizmeti yeniden başlayınca kanal yeniden bağlanıyor, bu arada kurallar sürüyor
+- [ ] Mac ya da iPhone'dan kopyalanan "örnek.com" doğru adla ekleniyor

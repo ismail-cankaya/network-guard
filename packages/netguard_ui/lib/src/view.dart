@@ -301,6 +301,13 @@ class _GuardViewState extends State<GuardView> {
               title: 'Kurallar okunamadı',
               subtitle: 'Cihazdaki kural dosyası bozulmuştu; kuralları yeniden ekleyin.',
             ),
+          if (s.zoneChanged)
+            GuardRow(
+              icon: Icons.warning_amber,
+              iconColor: scheme.error,
+              title: 'Cihazın saat dilimi değişti',
+              subtitle: 'Saat kuralları eski dilimle sürüyor. Yeni dilime geçmek için bir saat kuralını değiştirin.',
+            ),
           if (c.rejected case final e?)
             GuardRow(
               icon: Icons.warning_amber,

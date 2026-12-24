@@ -45,6 +45,12 @@ type Profile struct {
 	Sites []Site `json:"sites,omitempty"`
 }
 
+// Equal iki kural aynı mı.
+func (s Schedule) Equal(o Schedule) bool {
+	return s.ID == o.ID && s.Name == o.Name && slices.Equal(s.Days, o.Days) && s.From == o.From && s.To == o.To &&
+		s.Action == o.Action && slices.Equal(s.Sites, o.Sites) && s.Profile == o.Profile
+}
+
 func validID(s string) bool { return s != "" && len(s) <= 64 && text(s) }
 
 func (l *List) normalizeTimed() error {
@@ -149,11 +155,22 @@ func (s *Schedule) on(now time.Time) bool {
 	return at >= from && slices.Contains(s.Days, today) || at < to && slices.Contains(s.Days, yesterday)
 }
 
-// Stamp dakikayla gelen süreli kurallara başlangıç ve bitiş yazar, süresi dolanları atar.
-func (l *List) Stamp(now time.Time) {
+// again: p, old'un yeniden gelmişidir (yanıt yolda kaybolmuş).
+func (p *Pass) again(old Pass) bool {
+	return p.ID == old.ID && p.Action == old.Action && p.Profile == old.Profile && slices.Equal(p.Sites, old.Sites) &&
+		old.Until != nil && old.Until.Sub(*old.From) == time.Duration(p.Minutes)*time.Minute
+}
+
+// Stamp dakikayla gelen süreli kurallara başlangıç ve bitiş yazar, süresi dolanları atar. old'da
+// zaten başlamış olan yeniden başlamaz.
+func (l *List) Stamp(now time.Time, old []Pass) {
 	now = now.UTC().Truncate(time.Second)
 	for i := range l.Passes {
 		if p := &l.Passes[i]; p.Minutes > 0 {
+			if i := slices.IndexFunc(old, p.again); i >= 0 {
+				p.From, p.Until, p.Minutes = old[i].From, old[i].Until, 0
+				continue
+			}
 			until := now.Add(time.Duration(p.Minutes) * time.Minute)
 			p.From, p.Until, p.Minutes = &now, &until, 0
 		}

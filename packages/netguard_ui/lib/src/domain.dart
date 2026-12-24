@@ -1,3 +1,5 @@
+import 'compose.dart';
+
 /// Yazılan adresi sade alan adına çevirir ("https://www.örnek.com/a" → "xn--rnek-4qa.com");
 /// site adı değilse null. Motorla aynı kural; ikisi de `contract/vectors/domains.json` ile sınanır.
 String? normalizeSite(String text) {
@@ -11,9 +13,11 @@ String? normalizeSite(String text) {
   if (i >= 0) s = s.substring(0, i);
   if (s.startsWith('*.')) s = s.substring(2);
   if (s.endsWith('.')) s = s.substring(0, s.length - 1);
-  s = s.replaceAll('İ', 'i').toLowerCase();
+  s = compose(s).replaceAll('İ', 'i').toLowerCase();
   s = s.split('.').map((l) => l.codeUnits.every((c) => c < 0x80) ? l : 'xn--${_punycode(l)}').join('.');
-  if (s.startsWith('www.') && s.indexOf('.', 4) > 0) s = s.substring(4);
+  while (s.startsWith('www.') && s.indexOf('.', 4) > 0) {
+    s = s.substring(4); // bitene kadar: sonuç yeniden sadeleştirilince değişmemeli
+  }
   final labels = s.split('.');
   if (s.length > 253 || labels.length < 2 || !labels.every(_label.hasMatch) || _digits.hasMatch(labels.last)) {
     return null;

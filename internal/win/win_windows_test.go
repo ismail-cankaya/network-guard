@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,9 +93,7 @@ func TestPipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ServePipe(t.Context(), e); err != nil {
-		t.Fatal(err)
-	}
+	go ServePipe(t.Context(), e)
 	for range 2 { // ikinci bağlantı da kabul edilir
 		n, _ := windows.UTF16PtrFromString(contract.Pipe)
 		var h windows.Handle
@@ -122,8 +121,84 @@ func TestPipe(t *testing.T) {
 	if windows.NewLazySystemDLL("ntdll.dll").NewProc("wine_get_version").Find() == nil {
 		t.Skip("Wine ilk örnek bayrağını denetlemiyor; gerçek Windows'ta denenmeli")
 	}
-	if err := ServePipe(t.Context(), e); err == nil {
+	if _, err := createPipe(windows.FILE_FLAG_FIRST_PIPE_INSTANCE); err == nil {
 		t.Error("aynı adla ikinci kanal açıldı")
+	}
+}
+
+// Kanalın bütün örnekleri dolunca motor durmaz; yer açılınca kanal geri gelir.
+func TestPipeReturns(t *testing.T) {
+	needSandbox(t)
+	e, err := core.Open(core.Options{Dir: t.TempDir(), Version: "0.2.0", Platform: "windows"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := windows.UTF16PtrFromString(contract.Pipe)
+	open := func(wait time.Duration) (*os.File, error) {
+		var h windows.Handle
+		var err error
+		for end := time.Now().Add(wait); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+			if h, err = windows.CreateFile(n, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED, 0); err == nil {
+				return os.NewFile(uintptr(h), "istemci"), nil
+			}
+		}
+		return nil, err
+	}
+	time.Sleep(200 * time.Millisecond) // önceki testin kanalı kapansın
+	go ServePipe(t.Context(), e)
+	var all []*os.File
+	for range pipeInstances {
+		c, err := open(3 * time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, c)
+	}
+	time.Sleep(200 * time.Millisecond)
+	for _, c := range all {
+		c.Close()
+	}
+	c, err := open(3 * pipeRetry)
+	if err != nil {
+		t.Fatal("kanal geri gelmedi:", err)
+	}
+	defer c.Close()
+	if _, err := c.Write([]byte(`{"v":1,"id":1,"method":"netguard.hello"}` + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	if line, err := bufio.NewReader(c).ReadString('\n'); err != nil || !strings.Contains(line, "contract") {
+		t.Error(line, err)
+	}
+}
+
+// Dilimin kuralı adından bulunur; yaz saati ve bilinmeyen ad.
+func TestZones(t *testing.T) {
+	z := &Zones{}
+	cur := z.Current()
+	now := time.Now()
+	if at, ok := z.At(cur, now); !ok || at.Format(time.DateTime) != now.Format(time.DateTime) || !at.Equal(now) {
+		t.Errorf("şimdiki dilim %q: %v %v, beklenen %v", cur, at, ok, now)
+	}
+	for _, c := range []struct {
+		zone, utc, local string
+	}{
+		{"Turkey Standard Time", "2026-01-05T19:30:00Z", "22:30"},
+		{"Turkey Standard Time", "2026-07-05T21:30:00Z", "00:30"},
+		{"W. Europe Standard Time", "2026-01-05T12:00:00Z", "13:00"},
+		{"W. Europe Standard Time", "2026-07-05T12:00:00Z", "14:00"},
+		{"W. Europe Standard Time" + noDST, "2026-07-05T12:00:00Z", "13:00"},
+		{"Pacific Standard Time", "2026-01-05T19:30:00Z", "11:30"},
+		{"India Standard Time", "2026-01-05T12:00:00Z", "17:30"},
+	} {
+		utc, _ := time.Parse(time.RFC3339, c.utc)
+		if at, ok := z.At(c.zone, utc); !ok || at.Format("15:04") != c.local || !at.Equal(utc) {
+			t.Errorf("%s %s: %v %v, beklenen %s", c.zone, c.utc, at, ok, c.local)
+		}
+	}
+	for _, bad := range []string{"", "yok", `Turkey Standard Time\Dynamic DST`} {
+		if _, ok := z.At(bad, now); ok {
+			t.Errorf("%q kabul edildi", bad)
+		}
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -70,6 +72,7 @@ type Options struct {
 	Version  string
 	Platform string // "windows" ya da "android"
 	Now      func() time.Time
+	Zones    Zones // nil: Now'ın dilimi
 	// RulesChanged yeni liste kaydedilince çağrılır (nil olabilir).
 	RulesChanged func()
 	Log          *slog.Logger
@@ -90,8 +93,11 @@ type Engine struct {
 	health   Health
 	alerted  bool // yöneticiye uygulanamadığı bildirildi
 	lost     bool // kural dosyası bozuktu
-	subs     map[int]func(contract.Message)
-	subID    int
+	zone     zonePin
+	// zoneMoved: sistemin dilimi kurallarınkinden farklı.
+	zoneMoved bool
+	subs      map[int]func(contract.Message)
+	subID     int
 }
 
 // Open kayıtlı durumu okur.
@@ -113,10 +119,21 @@ func Open(o Options) (*Engine, error) {
 	}
 	if raw != nil {
 		l, err := rules.Parse(raw)
-		if err != nil {
+		switch {
+		case err == nil:
+			e.list = l
+		case errors.Is(err, rules.ErrNewer):
 			return nil, err // yeni sürümün listesi: eski motor onu bozmasın
+		default:
+			bad = true
+			if err := e.f.aside(fileRules); err != nil {
+				return nil, err
+			}
 		}
-		e.list = l
+	}
+	if !bad && raw == nil { // önceki açılışta kenara alınmış, yerine yenisi gelmemiş
+		_, err := os.Stat(filepath.Join(o.Dir, fileRules+".bad"))
+		e.lost = err == nil
 	}
 	if bad {
 		e.lost = true
@@ -133,7 +150,11 @@ func Open(o Options) (*Engine, error) {
 	if _, err = e.f.load(filePeople, &e.people); err != nil {
 		return nil, err
 	}
+	if _, err = e.f.load(fileZone, &e.zone); err != nil {
+		return nil, err
+	}
 	e.log.prune(o.Now())
+	e.syncZone(false)
 	return e, nil
 }
 
@@ -141,6 +162,7 @@ func Open(o Options) (*Engine, error) {
 func (e *Engine) Run(ctx context.Context) {
 	t := time.NewTicker(saveLogEvery)
 	defer t.Stop()
+	e.checkZone()
 	for {
 		select {
 		case <-ctx.Done():
@@ -148,6 +170,7 @@ func (e *Engine) Run(ctx context.Context) {
 			return
 		case <-t.C:
 			e.tick()
+			e.checkZone()
 		}
 	}
 }
@@ -174,7 +197,7 @@ func (e *Engine) Blocked(name string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := e.o.Now()
-	d := e.list.Decide(now, e.people.Current, name)
+	d := e.list.Decide(e.wall(), e.people.Current, name)
 	if d.Block && d.Reason != rules.ReasonDNS { // tarayıcıların sürekli denemesi site ziyareti değil
 		e.log.add(name, d.Reason, now)
 		e.logDirty = true
@@ -358,6 +381,9 @@ func (e *Engine) status(from contract.From) any {
 		if e.lost {
 			res["rulesLost"] = true
 		}
+		if e.zoneMoved {
+			res["zoneChanged"] = true
+		}
 	}
 	return res
 }
@@ -387,8 +413,8 @@ func (e *Engine) put(raw json.RawMessage) (any, error) {
 	} else if err != nil {
 		return nil, fail(contract.CodeInvalid, err.Error())
 	}
-	l.Stamp(e.o.Now())
 	e.mu.Lock()
+	l.Stamp(e.o.Now(), e.list.Passes)
 	if l.Seq <= e.list.Seq {
 		cur := e.list.Seq
 		e.mu.Unlock()
@@ -401,7 +427,9 @@ func (e *Engine) put(raw json.RawMessage) (any, error) {
 	if !engaged(e.list) && engaged(l) {
 		e.health = Health{} // yönlendirme daha kurulmadı; "uygulandı" denmesin
 	}
+	newHours := !slices.EqualFunc(l.Schedules, e.list.Schedules, rules.Schedule.Equal)
 	e.list, e.lost = l, false
+	e.syncZone(newHours) // saati değiştiren yönetici cihazın şimdiki dilimini de kabul eder
 	e.mu.Unlock()
 	e.o.RulesChanged()
 	e.changed()
@@ -422,7 +450,7 @@ func (e *Engine) check(raw json.RawMessage) (any, error) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	d := e.list.Decide(e.o.Now(), e.people.Current, name)
+	d := e.list.Decide(e.wall(), e.people.Current, name)
 	return map[string]any{"site": name, "block": d.Block, "reason": d.Reason, "rule": d.Rule}, nil
 }
 

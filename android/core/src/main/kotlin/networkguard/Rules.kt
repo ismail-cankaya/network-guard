@@ -137,12 +137,18 @@ data class RuleList(
                 ?.let { Decision(a == BLOCK, "site", it.site) }
         }
 
-    /** Dakikayla gelen süreli kurallara başlangıç ve bitiş yazar, süresi dolanları atar. */
-    fun stamp(at: Instant): RuleList {
+    /**
+     * Dakikayla gelen süreli kurallara başlangıç ve bitiş yazar, süresi dolanları atar. [old]'da
+     * zaten başlamış olan (yanıtı yolda kaybolmuş) yeniden başlamaz.
+     */
+    fun stamp(at: Instant, old: List<Pass> = emptyList()): RuleList {
         val now = at.truncatedTo(ChronoUnit.SECONDS)
         return copy(
             passes = passes.map {
-                if (it.minutes == 0) it else it.copy(minutes = 0, from = now, until = now.plusSeconds(it.minutes * 60L))
+                if (it.minutes == 0) return@map it
+                old.firstOrNull { o ->
+                    o.from != null && o == it.copy(minutes = 0, from = o.from, until = o.from.plusSeconds(it.minutes * 60L))
+                } ?: it.copy(minutes = 0, from = now, until = now.plusSeconds(it.minutes * 60L))
             }.filter { now < it.until!! },
         )
     }

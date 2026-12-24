@@ -56,6 +56,9 @@ class Engine(
     private var health = Health()
     private var alerted = false
     private var lost = false
+    private var pinned = "" // saat kurallarının dilimi (ADR-0014)
+    private var told = "" // yöneticiye bildirilen yeni dilim
+    private var zoneMoved = false
 
     /** Olay satırları (`netguard.changed`, `netguard.alert`). */
     @Volatile
@@ -85,6 +88,11 @@ class Engine(
                 current = strings(p["current"])
             }
         }
+        (load("zone.json") as? JsonObject)?.let {
+            pinned = it.str("zone")
+            told = it.str("told")
+        }
+        syncZone(false)
     }
 
     private fun set(name: String) = File(dir, name)
@@ -115,14 +123,55 @@ class Engine(
 
     val engaged: Boolean get() = synchronized(lock) { list.engaged }
 
-    private fun decide(name: String) = list.decide(now().atZone(zone()), current, name)
+    private fun decide(name: String): Decision {
+        val z = runCatching { ZoneId.of(pinned) }.getOrElse { zone() }
+        return list.decide(now().atZone(z), current, name)
+    }
+
+    /**
+     * Saat kuralı varken cihazın dilimi değişirse kurallar eski dilimde kalır.
+     * [adopt] ya da korunacak saat kuralı yoksa yeni dilim alınır.
+     */
+    private fun syncZone(adopt: Boolean): String {
+        val cur = zone().id
+        val next = if (adopt || pinned.isEmpty() || list.schedules.isEmpty()) cur else pinned
+        zoneMoved = next != cur
+        setZone(next, if (zoneMoved) told else "")
+        return cur
+    }
+
+    private fun setZone(zone: String, said: String) {
+        if (zone == pinned && said == told) return
+        pinned = zone
+        told = said
+        try {
+            write("zone.json", obj("zone" to JsonPrimitive(zone), "told" to JsonPrimitive(said)))
+        } catch (e: IOException) {
+            warn("saat dilimi yazılamadı: $e")
+        }
+    }
+
+    /** Dilim değiştiyse yöneticiye bir kez bildirir. */
+    private fun checkZone() {
+        val changed: Boolean
+        val alert: Boolean
+        synchronized(lock) {
+            val was = zoneMoved
+            val cur = syncZone(false)
+            changed = zoneMoved != was
+            alert = zoneMoved && told != cur
+            if (alert) setZone(pinned, cur)
+        }
+        if (alert) emit("netguard.alert", obj("what" to JsonPrimitive("timezone")))
+        if (changed) changed()
+    }
 
     /** Sorulan ad kapalı mı; kapalıysa kaydeder. Tarayıcıların şifreli DNS denemesi kayda girmez. */
     fun blocked(name: String): Boolean = synchronized(lock) {
         val d = decide(name)
         if (d.block && d.reason != REASON_DNS) {
             val count = log.firstOrNull { it.site == name }?.count ?: 0
-            log = (log.filter { it.site != name } + Entry(name, d.reason, count + 1, seconds())).takeLast(LOG_MAX)
+            log = evict(log.filter { it.site != name } + Entry(name, d.reason, count + 1, seconds()))
             logDirty = true
         }
         d.block
@@ -130,9 +179,10 @@ class Engine(
 
     private fun seconds() = now().truncatedTo(ChronoUnit.SECONDS)
 
-    /** Süresi dolan kayıtları siler ve kaydı dosyaya yazar; dakikada bir çağrılır. */
-    fun tick() = synchronized(lock) {
-        if (prune() || logDirty) saveLog()
+    /** Süresi dolan kayıtları siler, kaydı dosyaya yazar, dilime bakar; dakikada bir çağrılır. */
+    fun tick() {
+        synchronized(lock) { if (prune() || logDirty) saveLog() }
+        checkZone()
     }
 
     private fun prune(): Boolean {
@@ -253,6 +303,7 @@ class Engine(
                 put("seq", JsonPrimitive(list.seq))
                 put("applied", JsonPrimitive(health.active))
                 if (lost) put("rulesLost", JsonPrimitive(true))
+                if (zoneMoved) put("zoneChanged", JsonPrimitive(true))
             }
         }
     }
@@ -268,19 +319,22 @@ class Engine(
     }
 
     private fun put(p: JsonObject): JsonElement {
-        val next = try {
+        val sent = try {
             RuleList.parse(p["list"] ?: throw Refused("invalid", "list gerekli"))
         } catch (_: NewerList) {
             throw Refused("update_required", "bu liste motorun yeni sürümünü istiyor")
         } catch (e: InvalidList) {
             throw Refused("invalid", "geçersiz liste: ${e.message}")
-        }.stamp(now())
+        }
         synchronized(lock) {
+            val next = sent.stamp(now(), list.passes)
             if (next.seq <= list.seq) throw Refused("stale", "daha yeni bir liste uygulanıyor", list.seq)
             write("rules.json", next.toJson())
             if (!list.engaged && next.engaged) health = Health() // daha uygulanmadı
+            val newHours = next.schedules != list.schedules
             list = next
             lost = false
+            syncZone(newHours) // saati değiştiren yönetici cihazın şimdiki dilimini de kabul eder
             set("rules.json.bad").delete()
         }
         onRules()
@@ -391,6 +445,23 @@ class Engine(
         const val BACKUP = "backup"
         const val LOG_MAX = 500
         val LOG_KEEP: Duration = Duration.ofHours(24)
+
+        /** Altında ayrı sitelerin durduğu ikinci parçalar (ornek.com.tr). */
+        val WIDE = setOf("com", "co", "org", "net", "edu", "gov", "gen", "web", "bel", "k12", "ac")
+
+        /** Adın ait olduğu site: son iki parça, "com.tr" gibi uzantılarda üç. */
+        fun group(name: String): String {
+            val p = name.split('.')
+            return p.takeLast(if (p.size > 2 && p.last().length == 2 && p[p.size - 2] in WIDE) 3 else 2).joinToString(".")
+        }
+
+        /** Yer kalmayınca en çok adı olan sitenin en eski kaydı atılır: alt adlar öteki siteleri silmesin. */
+        fun evict(log: List<Entry>): List<Entry> {
+            if (log.size <= LOG_MAX) return log
+            val sizes = log.groupingBy { group(it.site) }.eachCount()
+            val most = sizes.values.max()
+            return log - log.first { sizes[group(it.site)] == most }
+        }
 
         fun valid(id: String, name: String) =
             id.isNotEmpty() && id.toByteArray().size <= 64 && name.toByteArray().size <= 200

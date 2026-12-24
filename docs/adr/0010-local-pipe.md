@@ -8,7 +8,7 @@
 Uzaktan kontrol ile motor iki ayrı hizmettir. Bilgisayarı kullanan kişi motora doğrudan istek yollayamamalı.
 
 ## Karar
-Adlandırılmış kanal `netguard-engine`: izin yalnız SYSTEM'de, ağdan bağlantı kapalı. Aynı adla ikinci kanal açılamaz. Motor parolayı kendisi denetlemez; köprünün `proof` bilgisine güvenir, çünkü yalnız sistem hizmeti bağlanabilir.
+Adlandırılmış kanal `netguard-engine`: izin yalnız SYSTEM'de, ağdan bağlantı kapalı. Aynı adla ikinci kanal açılamaz; ad başkasındaysa kurallar yine çalışır, kanal beş saniyede bir yeniden denenir. Motor parolayı kendisi denetlemez; köprünün `proof` bilgisine güvenir, çünkü yalnız sistem hizmeti bağlanabilir.
 
 ## Değerlendirilen seçenekler
 - **Yerel ağ kapısı:** her program bağlanabilirdi.

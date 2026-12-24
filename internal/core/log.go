@@ -2,6 +2,7 @@ package core
 
 import (
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -31,8 +32,34 @@ func (l *blockLog) add(site, reason string, now time.Time) {
 	e.At = now.UTC().Truncate(time.Second)
 	*l = append(*l, e)
 	if len(*l) > logMax {
-		*l = slices.Delete(*l, 0, len(*l)-logMax)
+		l.evict()
 	}
+}
+
+// evict en çok adı olan sitenin en eski kaydını atar: bir sitenin çok sayıda alt adı ötekilerin
+// kaydını silmesin.
+func (l *blockLog) evict() {
+	n, most := map[string]int{}, 0
+	for _, e := range *l {
+		g := group(e.Site)
+		n[g]++
+		most = max(most, n[g])
+	}
+	i := slices.IndexFunc(*l, func(e Entry) bool { return n[group(e.Site)] == most })
+	*l = slices.Delete(*l, i, i+1)
+}
+
+// wide, altında ayrı sitelerin durduğu ikinci parçalardır (ornek.com.tr).
+var wide = []string{"com", "co", "org", "net", "edu", "gov", "gen", "web", "bel", "k12", "ac"}
+
+// group adın ait olduğu sitedir: son iki parça, "com.tr" gibi uzantılarda üç.
+func group(name string) string {
+	p := strings.Split(name, ".")
+	keep := 2
+	if len(p) > 2 && len(p[len(p)-1]) == 2 && slices.Contains(wide, p[len(p)-2]) {
+		keep = 3
+	}
+	return strings.Join(p[max(0, len(p)-keep):], ".")
 }
 
 // prune süresi dolanları atar; değiştiyse true. Saat geri alındıysa gelecekte kalan da atılır.

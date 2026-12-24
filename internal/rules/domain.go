@@ -29,7 +29,7 @@ func Normalize(s string) (string, error) {
 	s = strings.TrimPrefix(s, "*.")
 	s = strings.TrimSuffix(s, ".")
 	if !isASCII(s) {
-		s = strings.ReplaceAll(s, "İ", "i") // yoksa "i" ve ayrı bir nokta olur: başka bir ad
+		s = dotted.Replace(s)
 		a, err := idna.Lookup.ToASCII(s)
 		if err != nil {
 			return "", ErrDomain
@@ -37,7 +37,11 @@ func Normalize(s string) (string, error) {
 		s = a
 	}
 	s = lower(s)
-	if t := strings.TrimPrefix(s, "www."); strings.Contains(t, ".") {
+	for { // bitene kadar: sonuç yeniden sadeleştirilince değişmemeli
+		t, ok := strings.CutPrefix(s, "www.")
+		if !ok || !strings.Contains(t, ".") {
+			break
+		}
 		s = t
 	}
 	if !validName(s) {
@@ -45,6 +49,9 @@ func Normalize(s string) (string, error) {
 	}
 	return s, nil
 }
+
+// dotted "İ"yi (tek ya da ayrık yazılmış) "i" yapar; yoksa "i" ve ayrı bir nokta olur: başka bir ad.
+var dotted = strings.NewReplacer("İ", "i", "I\u0307", "i")
 
 func isASCII(s string) bool {
 	for i := 0; i < len(s); i++ {

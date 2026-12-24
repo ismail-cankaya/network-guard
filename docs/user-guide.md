@@ -28,7 +28,7 @@ Kurmak hiçbir siteyi kapatmaz.
 
 - **Site ekleme:** adresi yazın ya da hazır sitelerden seçin. Alt adresler de kapanır.
 - **Süreli izin:** bir siteyi ya da hepsini bir süre açar ya da kapatır, sonra eski kurallara döner. Süreli yasak, süreli izinden önce gelir.
-- **Saatler:** belirli günlerde ve saatlerde kendiliğinden kapatır, ör. uyku saati. Süreli izin saatten önce gelir.
+- **Saatler:** belirli günlerde ve saatlerde kendiliğinden kapatır, ör. uyku saati. Süreli izin saatten önce gelir. Cihazın saat dilimi değişirse saatler eskisine göre sürer ve uyarı görünür; yeni dilime geçmek için bir saat kuralını değiştirin.
 - **Profiller** (yalnız Windows): bir kişiye ayrı kip ve siteler. Uzaktan Kontrol'deki çocuk profiline de bağlanır.
 - **Aşma önlemleri:** tarayıcının kendi DNS'ini ve bilinen VPN sitelerini kapatır. Tarayıcıda "kuruluşunuz tarafından yönetiliyor" yazması bundandır.
 - **Site neden kapalı?** bir adresin şu anki durumunu ve nedenini söyler.
