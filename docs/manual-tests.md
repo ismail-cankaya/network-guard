@@ -68,3 +68,14 @@ Kurma: [android-setup.md](android-setup.md). Uzaktan kontrol 5.7.3 ile.
 - [ ] Bir günlük pil kullanımı; üreticinin pil tasarrufu hizmeti durduruyor mu (Samsung, Xiaomi)
 - [ ] WhatsApp, banka uygulaması, Android Auto, ekran yansıtma olağan çalışıyor
 - [ ] Kaldırınca internet açık, yöneticiye bildirim
+
+## 0.8 — Uygulamadan kurma
+
+Uzaktan kontrol 5.7.4 ile. Önce sürüm yayımlanmalı: [release.md](release.md).
+
+- [ ] `scripts/release.sh`'in kendi bilgisayarınızda verdiği `netguard.exe` özeti uygulamadakiyle aynı
+- [ ] Windows: Kur, yönetici onayı, indirme yüzdesi, bitince yönetici seçme; onayı reddetme; internet yokken
+- [ ] Windows: eski sürüm kuruluyken Güncelle; kurallar kalıyor
+- [ ] Android: ilk kez yükleme izni, kurma onayı, sonra VPN izni; vazgeçme
+- [ ] Android: başka anahtarla imzalı APK'nın reddedilmesi; Play Protect uyarısı
+- [ ] Windows Defender'ın inen dosyaya tepkisi

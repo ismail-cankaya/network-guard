@@ -56,6 +56,6 @@ Go motorunun Kotlin karşılığı, Android'siz: `Rules.kt`, `Domain.kt` (`inter
 ### `packages/netguard_ui`
 - `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler).
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.
-- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici, `shared.dart` ortak kurallar.
+- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici, `shared.dart` ortak kurallar, `setup.dart` kurma ve güncelleme kartı.
 - Bekleyenler `GuardStore`'da `pending.<cihaz>`, ortak cihazlar `shared` anahtarındadır.
 - Testler: `controller_test` gerçek motor çekirdeğine, `view_test` sahte bir cihaza karşı. `shots_test` ekran görüntüsü üretir.

@@ -1,0 +1,4 @@
+# Satır sonu her bilgisayarda aynı: programa gömülen dosyalar özeti değiştirmesin.
+* text=auto eol=lf
+*.jar binary
+*.png binary

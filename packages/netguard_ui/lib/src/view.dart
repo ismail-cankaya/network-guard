@@ -12,6 +12,7 @@ import 'passes.dart';
 import 'profiles.dart';
 import 'protect.dart';
 import 'schedules.dart';
+import 'setup.dart';
 import 'shared.dart';
 import 'log.dart';
 import 'sites.dart';
@@ -20,7 +21,7 @@ import 'widgets.dart';
 
 /// Bir cihazın Güvenlik ağı sayfası. Kaydırma ve başlık uygulamanındır.
 class GuardView extends StatefulWidget {
-  const GuardView({super.key, required this.controller, this.peers, this.onSetup});
+  const GuardView({super.key, required this.controller, this.peers, this.onSetup, this.installer});
   final GuardController controller;
 
   /// Verilirse kurallar öteki cihazlarla ortak olabilir.
@@ -28,6 +29,9 @@ class GuardView extends StatefulWidget {
 
   /// Cihazın başında motorun izin ekranını açar (Android).
   final Future<void> Function()? onSetup;
+
+  /// Cihazın başında motoru kurar ve günceller.
+  final GuardInstaller? installer;
 
   @override
   State<GuardView> createState() => _GuardViewState();
@@ -94,6 +98,9 @@ class _GuardViewState extends State<GuardView> {
 
   List<Widget> _body(BuildContext context) {
     final s = c.status;
+    final setup = widget.installer == null || !c.local
+        ? null
+        : SetupCard(installer: widget.installer!, onDone: c.refresh);
     if (s == null) {
       return [
         Padding(
@@ -112,7 +119,9 @@ class _GuardViewState extends State<GuardView> {
       ];
     }
     return [
-      if (_notice(s) case final n?) Group(children: [n]),
+      ?setup,
+      // Kurma kartı aynı şeyi söyler.
+      if (_notice(s) case final n? when setup == null || s.state != 'absent') Group(children: [n]),
       if (s.ready && !s.hasManager && !c.local)
         const Group(
           children: [

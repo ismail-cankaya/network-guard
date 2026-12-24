@@ -18,6 +18,10 @@ Başlat'a sağ tıklayıp **Terminal (Yönetici)** açın, dosyanın olduğu kla
 
 ## 3. Kur
 
+Uzaktan Kontrol 5.7.4 ile: **Ayarlar → Bu PC'ye erişim → Güvenlik ağı → Kur**. Dosya indirilir, doğrulanır, Windows yönetici onayı sorar. Aynı yerden güncellenir.
+
+Elle:
+
 ```powershell
 .\netguard.exe install
 .\netguard.exe status

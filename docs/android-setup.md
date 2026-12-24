@@ -10,7 +10,7 @@ Uzaktan kontrol ile **aynı anahtar** gerekir; yoksa iki uygulama birbirine bağ
 3. APK: `android/app/build/outputs/apk/release/app-release.apk`
 
 ## Kurma
-1. APK'yı denetlenecek telefona kurun. Uygulama listesinde simgesi görünmez.
+1. Denetlenecek telefonda Uzaktan Kontrol'ün ayarlarında, erişim sayfasında **Güvenlik ağı → Kur** (5.7.4) ya da APK'yı elle kurun. Uygulama listesinde simgesi görünmez.
 2. Uzaktan Kontrol'de **Güvenlik ağı** sayfasını açın, istenen VPN iznini verin.
 3. Ebeveyn parolasını belirleyin ve yöneticiyi seçin.
 

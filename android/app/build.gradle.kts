@@ -11,6 +11,10 @@ val keys = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use(
 fun key(name: String): String =
     keys.getProperty(name)?.takeIf { it.isNotBlank() } ?: throw GradleException("key.properties içinde '$name' eksik")
 
+// Sürüm tek yerde: deponun kökündeki VERSION (0.8.0 → 800).
+val appVersion = rootProject.file("../VERSION").readText().trim()
+val appCode = appVersion.split(".").map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
+
 android {
     namespace = "io.networkguard.engine"
     compileSdk = 36
@@ -19,8 +23,8 @@ android {
         applicationId = "io.networkguard.engine"
         minSdk = 29
         targetSdk = 36
-        versionCode = 700
-        versionName = "0.7.0"
+        versionCode = appCode
+        versionName = appVersion
     }
 
     compileOptions {

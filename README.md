@@ -15,6 +15,7 @@
 | `internal/enforce`, `internal/win`, `cmd/netguard` | Windows hizmeti: yönlendirme, filtre, [kurma ve kaldırma](docs/windows-setup.md) |
 | `android` | Android motoru: Go motorunun kurallarıyla aynı Kotlin çekirdek ve [ayrı APK](docs/android-setup.md) |
 | `packages/netguard_ui` | Yönetim ekranları (Flutter); uygulamaya sabit sürümle girer |
+| `VERSION`, `scripts/release.sh` | Sürüm numarası ve yayın dosyaları |
 | [`docs/`](docs/code-overview.md) | Kod açıklaması, [kararlar](docs/adr/README.md), elle denenecekler |
 
 ## Sınama
@@ -26,7 +27,7 @@ GOOS=windows go vet ./...
 (cd android && gradle :core:test :app:assembleDebug)
 ```
 
-Windows programı: `GOOS=windows go build -trimpath -ldflags "-X main.version=0.7.0" -o netguard.exe ./cmd/netguard`
+Yayın dosyaları: `sh scripts/release.sh` → `dist/` ([yayımlama](docs/release.md))
 
 Kullanılan kitaplıklar: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
