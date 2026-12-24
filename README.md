@@ -2,7 +2,9 @@
 
 [Uzaktan kontrol](https://github.com/ismail-cankaya/remote-control) uygulamasının ayrı indirilen eklentisi: bir cihazda seçilen siteleri kapatır. Her cihaz kendi internetini kendisi denetler, sürekli açık bir sunucu gerekmez. Kuralları eşli cihazlardan biri, **yönetici**, gönderir.
 
-> Geliştirme sürüyor. Gerçek cihazda denenmeyenler: [docs/manual-tests.md](docs/manual-tests.md).
+**[Kullanım kılavuzu](docs/user-guide.md)**
+
+> 1.0.0 gerçek cihazda henüz denenmedi: [elle denenecekler](docs/manual-tests.md).
 
 ## Depoda ne var
 

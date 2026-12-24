@@ -30,6 +30,7 @@ type machine struct {
 	died    chan error
 	health  []core.Health
 	events  []string
+	renewed int
 	changes chan struct{}
 	// tarayıcı ilkeleri istenmiyor / yazılamıyor
 	noBrowsers  bool
@@ -44,6 +45,16 @@ type way struct {
 func (w way) Name() string { return w.name }
 func (w way) Apply() error { w.m.set(w.name, true); return nil }
 func (w way) Clear() error { w.m.set(w.name, false); return nil }
+
+// card yedek yol gibi ağ değişince yenilenir.
+type card struct{ way }
+
+func (c card) Renew() error {
+	c.m.mu.Lock()
+	defer c.m.mu.Unlock()
+	c.m.renewed++
+	return nil
+}
 
 type browsers struct{ way }
 
@@ -77,7 +88,7 @@ func newMachine() *machine {
 	m := &machine{applied: map[string]bool{}, works: map[string]bool{"nrpt": true, "adapter": true},
 		online: true, engaged: true, changes: make(chan struct{}, 1)}
 	m.x = New(Options{
-		Redirects: []Redirect{way{m, "nrpt"}, way{m, "adapter"}},
+		Redirects: []Redirect{way{m, "nrpt"}, card{way{m, "adapter"}}},
 		Serve: func(ctx context.Context) (<-chan error, error) {
 			m.mu.Lock()
 			defer m.mu.Unlock()
@@ -163,6 +174,24 @@ func run(t *testing.T, f func(m *machine)) {
 func TestNormal(t *testing.T) {
 	run(t, func(m *machine) {
 		if m.last() != (core.Health{Active: true}) || !m.applied["nrpt"] || m.applied["adapter"] || !m.filter {
+			t.Errorf("%+v", m)
+		}
+	})
+}
+
+// Yedek yolda sonradan takılan kart da yönlendirilir.
+func TestRenewsAdapterOnNetworkChange(t *testing.T) {
+	run(t, func(m *machine) {
+		m.changes <- struct{}{}
+		m.wait(time.Second)
+		if m.renewed != 0 {
+			t.Error("kullanılmayan yol yenilendi")
+		}
+		m.works["nrpt"] = false
+		m.wait(5 * time.Minute)
+		m.changes <- struct{}{}
+		m.wait(time.Second)
+		if m.renewed != 1 || !m.last().Active || !m.filter {
 			t.Errorf("%+v", m)
 		}
 	})

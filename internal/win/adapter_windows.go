@@ -48,7 +48,10 @@ func (a *Adapters) Saved(g windows.GUID) string {
 	return a.old[g.String()]
 }
 
-// Apply açık kartları çevirir; yeni açılanlar için yeniden çağrılabilir.
+// Renew sonradan açılan kartları da çevirir.
+func (a *Adapters) Renew() error { return a.Apply() }
+
+// Apply açık kartları çevirir; çevrilmiş olana dokunmaz.
 func (a *Adapters) Apply() error {
 	list, err := adapters()
 	if err != nil {

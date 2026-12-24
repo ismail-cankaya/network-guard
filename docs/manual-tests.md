@@ -2,6 +2,13 @@
 
 Buradakiler bulutta denenemez; işaretlenmemiş satır **denenmemiş** demektir.
 
+## İlk deneme sırası
+1. Windows: geri yükleme noktası, sonra `netguard try` (kurmadan). Olmazsa kurmayın.
+2. Windows: elle `install`, yeniden başlatma, `uninstall`.
+3. Sürümü yayımlama ([release.md](release.md)), uygulamadan **Kur**.
+4. Android: günlük kullanmadığınız bir telefonda.
+5. Çocuğun cihazı en son.
+
 ## 0.1 — Kural motoru
 Cihazda bir şey yok.
 
@@ -79,3 +86,8 @@ Uzaktan kontrol 5.7.4 ile. Önce sürüm yayımlanmalı: [release.md](release.md
 - [ ] Android: ilk kez yükleme izni, kurma onayı, sonra VPN izni; vazgeçme
 - [ ] Android: başka anahtarla imzalı APK'nın reddedilmesi; Play Protect uyarısı
 - [ ] Windows Defender'ın inen dosyaya tepkisi
+
+## 1.0
+
+- [ ] Windows, yedek yol etkinken yeni bir ağ kartı takma (USB ağ kartı, telefondan paylaşım): yasaklı site ondan da açılmıyor
+- [ ] [Kılavuzu](user-guide.md) baştan izleyerek kurma; adların ekrandakiyle aynı olması

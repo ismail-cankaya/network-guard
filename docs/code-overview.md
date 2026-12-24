@@ -28,6 +28,7 @@ Zarf, metot adları, hata kodları; `vectors` ve `data` programın içine gömü
 - `Engine.Serve`: köprü bağlantısı. Köprü okumazsa olaylar düşer, motor beklemez.
 
 ### `internal/enforce`
+- Ağ değişince filtre yeniden kurulur, yedek yol yeni takılan kartı da çevirir (`Renew`).
 Yönlendirmenin sahibi. İşletim sistemine dokunan her şey `Options` ile verilir; sıralama ve geri alma sahte bir bilgisayarda denenir.
 - `step`: yanıtlayıcı → yönlendirme → denetim sorgusu → filtre. `release`: tersi.
 - `probe`: rastgele bir ad sistemin çözücüsüne sorulur; `Seen` onu yanıtlayıcıda görürse yol çalışıyor.

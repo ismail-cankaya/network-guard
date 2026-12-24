@@ -29,6 +29,8 @@ class Resolver(
                 ask(s, q)?.let { return it }
             } catch (_: IOException) {
                 // sıradaki sunucu
+            } catch (_: RuntimeException) {
+                // adres kullanılamıyor ya da ağ izni yok: tek sorgu motoru düşürmesin
             }
         }
         return reply(q, RCODE_FAILURE)

@@ -41,6 +41,9 @@ type Redirect interface {
 	Clear() error
 }
 
+// renewer, ağ değişince yenilenmesi gereken yoldur (yeni takılan ağ kartı).
+type renewer interface{ Renew() error }
+
 // Options, işletim sistemine dokunan bölümlerdir.
 type Options struct {
 	Redirects []Redirect // sırayla denenir
@@ -126,6 +129,7 @@ func (x *Enforcer) Run(ctx context.Context) {
 		case <-x.o.Changes:
 			x.closeFilter() // izinli sunucular değişmiş olabilir
 			x.retryAt = time.Time{}
+			x.renew()
 		case <-x.poke:
 			x.retryAt = time.Time{}
 		case <-t.C:
@@ -241,6 +245,18 @@ func (x *Enforcer) redirect(ctx context.Context) bool {
 		x.o.Flush()
 	}
 	return false
+}
+
+// renew yolu değişen ağa uydurur. Sınama bunu göstermez: sorgu eski karttan da gelebilir.
+func (x *Enforcer) renew() {
+	r, ok := x.current.(renewer)
+	if !ok {
+		return
+	}
+	if err := r.Renew(); err != nil {
+		x.o.Log.Error("yönlendirme yenilenemedi", "yol", x.current.Name(), "err", err)
+	}
+	x.o.Flush()
 }
 
 // probe sistemin çözücüsüne rastgele bir ad sorar; sorgu yanıtlayıcıya gelirse yönlendirme çalışıyor.

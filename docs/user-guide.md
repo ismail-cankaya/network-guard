@@ -1,0 +1,66 @@
+# Kullanım kılavuzu
+
+Güvenlik ağı, seçilen siteleri bir Windows bilgisayarda ya da Android telefonda kapatır. [Uzaktan Kontrol](https://github.com/ismail-cankaya/remote-control) uygulamasının içinden yönetilir.
+
+- **Denetlenen cihaz:** siteleri kapanan cihaz. Motor yalnız ona kurulur.
+- **Yönetici:** kuralları gönderen eşli cihaz, genellikle telefonunuz. Öteki eşli cihazlar kuralları göremez.
+- Kurallar denetlenen cihazda durur; yönetici kapalıyken de çalışır.
+
+## Başlarken
+1. İki cihazı Uzaktan Kontrol'de eşleyin.
+2. Denetlenecek cihazda uygulamanın **Ayarlar**'ında erişim sayfasından **Güvenlik ağı → Kur**. Bilgisayarda önce [geri yükleme noktası](windows-setup.md) oluşturun.
+3. Aynı sayfada:
+   - **Telefon:** ebeveyn parolası belirleyin, VPN iznini verin.
+   - **Bilgisayar:** dijital dengede ebeveyn parolası varsa o, yoksa bir Windows yöneticisinin parolası sorulur.
+4. **Yönetici** olacak cihazı seçin.
+5. Yönetici cihazda denetlenen cihazın **Güvenlik ağı** bölümünü açın. Parola ya da parmak izi sorulur.
+
+Kurmak hiçbir siteyi kapatmaz.
+
+## Kurallar
+
+| Kip | Ne yapar |
+|---|---|
+| Serbest | Hiçbir kural uygulanmaz |
+| Yasaklılar kapalı | Yalnız listedeki siteler kapalı |
+| Yalnız izinliler | Yalnız izin verilen siteler açık |
+| Siteler kapalı | Hepsi kapalı |
+
+- **Site ekleme:** adresi yazın ya da hazır sitelerden seçin. Alt adresler de kapanır.
+- **Süreli izin:** bir siteyi ya da hepsini bir süre açar ya da kapatır, sonra eski kurallara döner. Süreli yasak, süreli izinden önce gelir.
+- **Saatler:** belirli günlerde ve saatlerde kendiliğinden kapatır, ör. uyku saati. Süreli izin saatten önce gelir.
+- **Profiller** (yalnız Windows): bir kişiye ayrı kip ve siteler. Uzaktan Kontrol'deki çocuk profiline de bağlanır.
+- **Aşma önlemleri:** tarayıcının kendi DNS'ini ve bilinen VPN sitelerini kapatır. Tarayıcıda "kuruluşunuz tarafından yönetiliyor" yazması bundandır.
+- **Site neden kapalı?** bir adresin şu anki durumunu ve nedenini söyler.
+- **Kapatılan siteler:** son 24 saat. Açılan siteler kaydedilmez.
+
+**Bekliyor**: değişiklik cihaza gitmedi. **Gönderildi**: kaydedildi. **Uygulandı**: çalışıyor.
+
+## Birden çok cihaz
+- **Ortak kurallar:** değişikliği seçtiğiniz öteki cihazlara da yollar. Kapalı cihazınki bekler; ulaşılınca onayınızla gider.
+- **Yedek yönetici:** kuralları görür ve değiştirir, yönetici telefon kaybolursa görevi devralır.
+
+## Neyi yapamaz
+- Yeni kapatılan site, açık bir sekmede ya da kısa süre önce açılmışsa bir süre daha çalışabilir.
+- Site adresle değil doğrudan IP numarasıyla açılırsa kapanmaz.
+- Bilgisayarda kurulu bir VPN programı kuralları aşar. VPN programlarını dijital dengeden kapatın.
+- Telefonda aynı anda tek VPN çalışır: Tailscale gibi bir VPN açılınca Güvenlik ağı durur, yöneticiye bildirim gider.
+- Telefonu kullanan kişi motoru kaldırabilir; bilgisayarda Windows yöneticisi olan kaldırabilir. Yönetici telefona bildirim gider (bildirim açıksa).
+- Bir sitenin yalnız bir bölümünü kapatamaz.
+
+## Sorun olursa
+
+| Belirti | Ne yapmalı |
+|---|---|
+| "Güvenlik ağı çalışmıyor" | İnternet açıktır, kurallar uygulanmaz. Cihazı yeniden başlatın |
+| "Özel DNS" uyarısı (telefon) | Ayarlar → Ağ → Özel DNS'i **Otomatik** yapın |
+| "VPN izni" uyarısı (telefon) | Güvenlik ağı sayfasında **İzin ver** |
+| Kur ya da Güncelle "İndirilemedi" diyor | Kip **Siteler kapalı** ya da **Yalnız izinliler** ise kısa bir süreli izin verin, yeniden deneyin |
+| "Güncelle" yazıyor | Eski kurallar çalışır. Yazan tarafı güncelleyin |
+| Site yanlışlıkla kapalı | **Site neden kapalı?** ile kuralı bulun |
+| İnternet hiç açılmıyor | [Windows](windows-setup.md#internet-açılmazsa), [Android](android-setup.md#internet-açılmazsa) |
+| Bilgisayarda parola unutuldu | Dijital dengenin ebeveyn parolası; [Uzaktan Kontrol kılavuzu](https://github.com/ismail-cankaya/remote-control/blob/release/5/docs/user-guide.md) |
+| Telefonda parola unutuldu | Motoru kaldırıp yeniden kurun; kurallar silinir, yöneticiye bildirim gider |
+
+## Kaldırma
+Windows'ta **Ayarlar → Uygulamalar → Güvenlik ağı**, Android'de **Ayarlar → Uygulamalar → Güvenlik ağı**. Kurallar silinir, internet olağan hâline döner. Uzaktan Kontrol'ü kaldırmak motoru kaldırmaz.
