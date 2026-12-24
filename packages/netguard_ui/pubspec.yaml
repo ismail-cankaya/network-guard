@@ -1,6 +1,6 @@
 name: netguard_ui
 description: Güvenlik ağının yönetim ekranları. Uzaktan kontrol uygulamasına sabit bir sürümle girer.
-version: 1.0.0
+version: 1.0.1
 publish_to: none
 
 environment:

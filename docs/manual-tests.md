@@ -91,3 +91,11 @@ Uzaktan kontrol 5.7.4 ile. Önce sürüm yayımlanmalı: [release.md](release.md
 
 - [ ] Windows, yedek yol etkinken yeni bir ağ kartı takma (USB ağ kartı, telefondan paylaşım): yasaklı site ondan da açılmıyor
 - [ ] [Kılavuzu](user-guide.md) baştan izleyerek kurma; adların ekrandakiyle aynı olması
+
+## 1.0.1
+
+- [ ] Windows: kullanıcı hesabından `127.53.53.53:53`'e yüzlerce TCP bağlantısı açıkken yasaklı site kapalı kalıyor, durum "uygulanıyor"
+- [ ] Windows: güncelleme yarıda kalınca (dosya kilitli, disk dolu) eski sürüm yeniden çalışıyor
+- [ ] Windows: `C:\ProgramData\NetworkGuard` kurulumdan önce başka klasöre bağlantıysa bağlantı silinip gerçek klasör açılıyor, hedefin izinleri değişmiyor
+- [ ] Android: Serbest'e alıp hemen "Yasaklılar kapalı"ya dönme (art arda birkaç kez): VPN yeniden açılıyor
+- [ ] Android: Tailscale açıkken motorun süreci yeniden başlayınca (uygulama güncelleme, belleğin boşaltılması) Tailscale açık kalıyor

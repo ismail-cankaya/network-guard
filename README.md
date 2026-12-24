@@ -4,7 +4,7 @@
 
 **[Kullanım kılavuzu](docs/user-guide.md)**
 
-> 1.0.0 gerçek cihazda henüz denenmedi: [elle denenecekler](docs/manual-tests.md).
+> 1.0.1 gerçek cihazda henüz denenmedi: [elle denenecekler](docs/manual-tests.md).
 
 ## Depoda ne var
 
