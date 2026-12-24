@@ -367,6 +367,16 @@ class _GuardViewState extends State<GuardView> {
                 'The rules file on the device was damaged; add the rules again.',
               ),
             ),
+          if (s.zoneChanged)
+            GuardRow(
+              icon: Icons.warning_amber,
+              iconColor: scheme.error,
+              title: tx('Cihazın saat dilimi değişti', 'The device\'s time zone changed'),
+              subtitle: tx(
+                'Saat kuralları eski dilimle sürüyor. Yeni dilime geçmek için bir saat kuralını değiştirin.',
+                'Hours rules keep using the old time zone. Change an hours rule to switch to the new one.',
+              ),
+            ),
           if (c.rejected case final e?)
             GuardRow(
               icon: Icons.warning_amber,

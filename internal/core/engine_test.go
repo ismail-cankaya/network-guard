@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -369,5 +370,144 @@ func TestBackupManager(t *testing.T) {
 	must(t, call(t, e, phone, contract.MethodManagersSet, `{"id":"tel-1","name":"Bir"}`))
 	if s := who(); s != "tel-1:manager " {
 		t.Error(s)
+	}
+}
+
+type fakeZones struct{ cur string }
+
+func (z *fakeZones) Current() string { return z.cur }
+func (z *fakeZones) At(zone string, t time.Time) (time.Time, bool) {
+	h, ok := map[string]int{"TR": 3, "US": -8}[zone]
+	return t.In(time.FixedZone(zone, h*3600)), ok
+}
+
+const night = `{"id":"u","days":[1,2,3,4,5,6,7],"from":"22:00","to":"07:00","action":"closed"}`
+
+// Cihazın dilimini değiştirmek saat kuralını kaydırmaz; yönetici bir kez uyarılır ve saati
+// yeniden koyunca yeni dilim geçerli olur.
+func TestZoneIsPinned(t *testing.T) {
+	dir, c, z := t.TempDir(), newClock(), &fakeZones{"TR"}
+	c.t = time.Date(2026, 1, 5, 19, 30, 0, 0, time.UTC) // TR 22:30
+	start := func() (*Engine, *int) {
+		t.Helper()
+		e, err := Open(Options{Dir: dir, Now: c.now, Zones: z})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := new(int)
+		t.Cleanup(e.Subscribe(func(m contract.Message) {
+			if string(m.Data) == `{"what":"timezone"}` {
+				*n++
+			}
+		}))
+		return e, n
+	}
+	e, n := start()
+	setup(t, e)
+	z.cur = "US" // saat kuralı yokken cihazın dilimi izlenir
+	e.checkZone()
+	z.cur = "TR"
+	e.checkZone()
+	if *n != 0 || e.zone.Zone != "TR" {
+		t.Fatalf("kural yokken: %d uyarı, %+v", *n, e.zone)
+	}
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":4,"mode":"list","sites":[],"schedules":[`+night+`]}}`))
+	for _, restart := range []bool{false, true} {
+		z.cur = "US"
+		if restart {
+			e, n = start()
+		}
+		if !e.Blocked("example.com") {
+			t.Error("dilim değişince saat kuralı kaydı; yeniden başlama:", restart)
+		}
+		e.checkZone()
+		e.checkZone()
+		if want := map[bool]int{false: 1, true: 0}[restart]; *n != want {
+			t.Errorf("yeniden başlama %v: %d uyarı", restart, *n)
+		}
+	}
+	status := func() string { return string(must(t, call(t, e, phone, contract.MethodStatus, `{}`)).Result) }
+	if !strings.Contains(status(), `"zoneChanged":true`) {
+		t.Error(status())
+	}
+	// Başka bir değişiklik dilimi kabul etmez, saatin değişmesi eder.
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":5,"mode":"list","sites":[{"site":"a.com","action":"block"}],"schedules":[`+night+`]}}`))
+	if !e.Blocked("example.com") {
+		t.Error("ilgisiz değişiklik yeni dilime geçirdi")
+	}
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":6,"mode":"list","sites":[],"schedules":[`+strings.Replace(night, "22:00", "21:00", 1)+`]}}`))
+	if e.Blocked("example.com") || strings.Contains(status(), "zoneChanged") {
+		t.Error("yeni saat cihazın dilimine geçmedi:", status())
+	}
+}
+
+// Okunan ama geçersiz dosya motoru durdurmaz; yeni sürümünki yerinde kalır.
+func TestInvalidRulesFile(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, fileRules)
+	if err := os.WriteFile(p, []byte(`{"seq":3,"mode":"list","sites":[{"site":"a.com","action":"block"},{"site":"a.com","action":"block"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := open(t, dir, newClock())
+	if _, err := os.Stat(p + ".bad"); err != nil || !e.lost {
+		t.Error("kenara alınmadı:", err, e.lost)
+	}
+	if !open(t, dir, newClock()).lost {
+		t.Error("yeniden başlayınca kaybolduğu unutuldu")
+	}
+	setup(t, e)
+	if err := os.WriteFile(p, []byte(`{"seq":9,"mode":"list","sites":[],"yeni":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(Options{Dir: dir}); err == nil {
+		t.Error("yeni sürümün listesi açıldı")
+	}
+	if b, _ := os.ReadFile(p); !strings.Contains(string(b), "yeni") {
+		t.Error("yeni sürümün listesi bozuldu")
+	}
+}
+
+// Yanıtı kaybolan izin yeniden gelince uzamaz; yeni kimlikli izin yeniden başlar.
+func TestRepeatedPassKeepsEnd(t *testing.T) {
+	c := newClock()
+	e := open(t, t.TempDir(), c)
+	setup(t, e)
+	put := func(seq, id string) {
+		t.Helper()
+		must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":`+seq+`,"mode":"list","sites":[{"site":"kapali.com","action":"block"}],"passes":[{"id":"`+id+`","action":"allow","sites":["www.kapali.com"],"minutes":30}]}}`))
+	}
+	put("4", "p")
+	c.t = c.t.Add(25 * time.Minute)
+	put("5", "p")
+	if e.Blocked("kapali.com") {
+		t.Error("izin erken bitti")
+	}
+	c.t = c.t.Add(5 * time.Minute)
+	if !e.Blocked("kapali.com") {
+		t.Error("izin uzadı")
+	}
+	put("6", "p")
+	if !e.Blocked("kapali.com") {
+		t.Error("biten izin yeniden başladı")
+	}
+	put("7", "yeni")
+	if e.Blocked("kapali.com") {
+		t.Error("yeni izin başlamadı")
+	}
+}
+
+// Bir sitenin çok sayıda alt adı öteki sitelerin kaydını silmez.
+func TestLogKeepsOtherSites(t *testing.T) {
+	e := open(t, t.TempDir(), newClock())
+	setup(t, e)
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":4,"mode":"closed","sites":[]}}`))
+	e.Blocked("a.kapali.com")
+	e.Blocked("okul.com.tr")
+	for i := range 2 * logMax {
+		e.Blocked("x" + strconv.Itoa(i) + ".oteki.com.tr")
+	}
+	s := string(must(t, call(t, e, phone, contract.MethodLogGet, `{}`)).Result)
+	if len(e.log) != logMax || !strings.Contains(s, `"a.kapali.com"`) || !strings.Contains(s, `"okul.com.tr"`) || !strings.Contains(s, `"x999.`) {
+		t.Errorf("%d kayıt, ilki %+v", len(e.log), e.log[0])
 	}
 }

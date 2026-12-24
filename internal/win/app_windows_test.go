@@ -30,16 +30,14 @@ func TestRelayApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ServePipe(t.Context(), AppPipe(g, e.Log())); err != nil {
-		t.Fatal(err)
-	}
+	go ServePipe(t.Context(), AppPipe(g, e.Log()))
 	u, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Kanalı açan bu süreç: SYSTEM değilse uygulama parolayı ona yollamamalı.
 	if !u.User.Sid.IsWellKnown(windows.WinLocalSystemSid) && Elevated() {
-		if err := RelayApp(bytes.NewReader(nil), io.Discard); err == nil || err == ErrStopped {
+		if err := relayWhenOpen(); err == nil || err == ErrStopped {
 			t.Fatalf("SYSTEM olmayan sunucu: %v", err)
 		}
 	}
@@ -76,4 +74,16 @@ func TestRelayApp(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("girdi kapanınca bitmedi")
 	}
+}
+
+// relayWhenOpen kanal açılana kadar bekler.
+func relayWhenOpen() error {
+	var err error
+	for range 50 {
+		if err = RelayApp(bytes.NewReader(nil), io.Discard); err != ErrStopped {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return err
 }

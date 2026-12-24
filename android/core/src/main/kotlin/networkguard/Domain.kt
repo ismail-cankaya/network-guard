@@ -12,13 +12,14 @@ fun normalizeSite(input: String): String? {
     if (s.any { it.code >= 0x80 }) {
         // "İ" yoksa "i" ve ayrı bir nokta olur: başka bir ad.
         s = try {
-            IDN.toASCII(s.replace("İ", "i"))
+            IDN.toASCII(s.replace("İ", "i").replace("I\u0307", "i"))
         } catch (_: IllegalArgumentException) {
             return null
         }
     }
     s = lowerAscii(s)
-    s.removePrefix("www.").let { if ('.' in it) s = it }
+    // Bitene kadar: sonuç yeniden sadeleştirilince değişmemeli.
+    while (s.startsWith("www.") && '.' in s.removePrefix("www.")) s = s.removePrefix("www.")
     return s.takeIf(::validName)
 }
 

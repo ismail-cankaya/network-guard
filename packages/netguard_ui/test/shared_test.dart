@@ -61,6 +61,18 @@ void main() {
       expect((c.waiting, link.list['mode']), (false, 'closed'));
     });
 
+    test('bozuk kayıt yeni değişikliği engellemez', () async {
+      for (final bad in ['{yarım', '{}', '[1]', '[{"field":"mode"}]']) {
+        final link = FakeLink(), store = MemoryStore()..values['pending.a'] = bad;
+        final c = GuardController(link, id: 'a', store: store);
+        addTearDown(c.dispose);
+        await c.refresh();
+        await c.edit(GuardEdit.site(const GuardSite('x.com')));
+        await pumpEventQueue();
+        expect((c.waiting, sites(link), store.values.isEmpty), (false, 'x.com', true), reason: bad);
+      }
+    });
+
     test('bir saatten uzun bekleyen süreli izin gitmez, ötekiler gider', () async {
       final store = MemoryStore();
       Map<String, Object?> at(GuardEdit e, int minutes) => {

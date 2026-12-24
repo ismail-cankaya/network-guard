@@ -24,7 +24,8 @@ Zarf, metot adları, hata kodları; `vectors` ve `data` programın içine gömü
 - `Server`: UDP ve TCP. Aynı anda en çok 512 sorgu; fazlası düşer, istemci yeniden sorar.
 
 ### `internal/core`
-- Dosyalar: `rules.json`, `managers.json`, `people.json`, `blocked.json`. Yazma geçici dosya ve yeniden adlandırmayla yapılır. Bozuk dosya `.bad` olur, motor boş listeyle açılır ve yönetici bunu görür.
+- Dosyalar: `rules.json`, `managers.json`, `people.json`, `blocked.json`, `zone.json`. Yazma geçici dosya ve yeniden adlandırmayla yapılır. Bozuk dosya `.bad` olur, motor boş listeyle açılır ve yönetici bunu görür.
+- `zone.go`: saat kurallarının dilimi.
 - `Engine.Serve`: köprü bağlantısı. Köprü okumazsa olaylar düşer, motor beklemez.
 
 ### `internal/gate`
@@ -39,7 +40,7 @@ Yönlendirmenin sahibi. İşletim sistemine dokunan her şey `Options` ile veril
 
 ### `internal/win`
 - `nrpt_windows.go`: "bütün adlar bize" kuralı. `adapter_windows.go`: yedek yol ve `adapters.json` yedeği.
-- `filter_windows.go`: doğrudan DNS filtresi. `policies_windows.go`: tarayıcı ilkeleri ve `policies.json` yedeği. `net_windows.go`: olağan sunucular, ağ değişimi (2 sn birleştirilir).
+- `filter_windows.go`: doğrudan DNS filtresi. `policies_windows.go`: tarayıcı ilkeleri ve `policies.json` yedeği. `net_windows.go`: olağan sunucular, ağ değişimi (2 sn birleştirilir). `zone_windows.go`: saat dilimleri.
 - `install_windows.go`: kurma, güncelleme, kaldırma; veri klasörünün izinleri. `run_windows.go`: hepsini birleştirir.
 - `pipe_windows.go`: köprünün ve uygulamanın kanalları. `app_windows.go`: uygulamanın satırlarını taşıyan `RelayApp`.
 - Kayıt defterine yazan testler yalnız `NETGUARD_SANDBOX` verilince çalışır.
@@ -63,7 +64,7 @@ Kendi uygulaması. `line_link.dart` istekleri satıra çevirir ve hata metnini s
 
 ### `packages/netguard_ui`
 - `language.dart`: dil ve `tx`. `GuardController.own`: ekran kendi uygulamasında.
-- `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler).
+- `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler); `compose.dart` ayrık yazılmış harfleri birleştirir.
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.
 - `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici, `shared.dart` ortak kurallar, `setup.dart` kurma ve güncelleme kartı.
 - Bekleyenler `GuardStore`'da `pending.<cihaz>`, ortak cihazlar `shared` anahtarındadır.

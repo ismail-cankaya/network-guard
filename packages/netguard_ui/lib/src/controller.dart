@@ -217,13 +217,25 @@ class GuardController extends ChangeNotifier {
   String get _key => 'pending.$id';
 
   Future<void> _load() async {
-    final v = await store?.read(_key);
+    final String? v;
+    try {
+      v = await store?.read(_key);
+    } on Object {
+      return; // okunamayan kayıt yeni değişiklikleri engellemesin
+    }
     if (v == null || _disposed) return;
-    final old = <(GuardEdit, DateTime)>[
-      for (final m in jsonDecode(v) as List)
-        if ((m as Map).cast<String, Object?>() case final e)
-          (GuardEdit.fromJson(e), DateTime.parse(e['since']! as String)),
-    ];
+    final List<(GuardEdit, DateTime)> old;
+    try {
+      old = [
+        for (final m in jsonDecode(v) as List)
+          if ((m as Map).cast<String, Object?>() case final e)
+            (GuardEdit.fromJson(e), DateTime.parse(e['since']! as String)),
+      ];
+    } on Object {
+      // bozuk kayıt: silinir ya da o arada yapılanlarla değişir
+      await _saved().catchError((Object _) {});
+      return;
+    }
     for (final (e, at) in old) {
       if (_pending.any((n) => n.replaces(e))) continue; // o arada yenisi yapıldı
       _pending.add(e);

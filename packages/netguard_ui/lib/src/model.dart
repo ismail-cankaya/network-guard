@@ -44,6 +44,9 @@ class GuardStatus {
   /// Motorun bildiği bölümler; bilmediği ekranda görünmez.
   Set<String> get features => {for (final f in _engine?['features'] as List? ?? const []) '$f'};
   bool get rulesLost => _engine?['rulesLost'] == true;
+
+  /// Cihazın saat dilimi değişti; saat kuralları eskisiyle sürüyor.
+  bool get zoneChanged => _engine?['zoneChanged'] == true;
   String get platform => _engine?['platform'] as String? ?? '';
   String get version => _engine?['engine'] as String? ?? '';
   GuardHealth get health => GuardHealth.of(_engine?['health']);

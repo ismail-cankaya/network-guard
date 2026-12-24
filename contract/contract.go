@@ -61,6 +61,9 @@ const (
 // AlertInactive (EventAlert, "what"): hizmet çalışıyor ama kurallar uygulanamıyor.
 const AlertInactive = "inactive"
 
+// AlertTimeZone: cihazın saat dilimi değişti; saat kuralları eskisiyle sürüyor.
+const AlertTimeZone = "timezone"
+
 // Hata kodları.
 const (
 	CodeInvalid   = "invalid"         // istek ya da liste kurallara uymuyor

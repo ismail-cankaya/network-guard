@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -21,6 +22,7 @@ const (
 	// Yükseltilmemiş süreçte Yöneticiler grubu yalnız reddetmeye yarar: bağlanmak yönetici onayı ister.
 	appSDDL       = "D:P(A;;GA;;;SY)(A;;GA;;;BA)"
 	pipeInstances = 4
+	pipeRetry     = 5 * time.Second
 	pipeBuffer    = 64 << 10
 	rejectRemote  = 0x00000008 // PIPE_REJECT_REMOTE_CLIENTS
 )
@@ -41,32 +43,47 @@ func AppPipe(g *gate.Gate, log *slog.Logger) pipe {
 	return pipe{contract.AppPipe, appSDDL, g.Serve, log}
 }
 
-// ServePipe yerel kanalı açar; ağdan gelen bağlantıyı Windows reddeder. Aynı adla başka bir program
-// daha önce kanal açtıysa hata döner.
-func ServePipe(ctx context.Context, p pipe) error {
-	h, err := p.create(windows.FILE_FLAG_FIRST_PIPE_INSTANCE)
-	if err != nil {
-		return err
-	}
-	go func() {
-		for {
-			if err := connectPipe(ctx, h); err != nil {
-				windows.CloseHandle(h)
-				if ctx.Err() != nil {
-					return
-				}
-				p.log.Error("yerel kanal", "ad", p.name, "err", err)
-			} else {
-				go p.serve(ctx, os.NewFile(uintptr(h), p.name))
-			}
-			// Yenisi hemen açılır: ad boşta kalıp başkasının eline geçmez.
-			if h, err = p.create(0); err != nil {
-				p.log.Error("yerel kanal yeniden açılamadı", "ad", p.name, "err", err)
-				return
-			}
+// ServePipe ctx bitene kadar yerel kanalı açık tutar; ağdan gelen bağlantıyı Windows reddeder. Ad başkasındaysa kurallar beklemez: kanal arada yeniden denenir.
+func ServePipe(ctx context.Context, p pipe) {
+	failing := false
+	for ctx.Err() == nil {
+		h, err := p.create(windows.FILE_FLAG_FIRST_PIPE_INSTANCE)
+		if err == nil {
+			failing = false
+			err = p.accept(ctx, h)
 		}
-	}()
-	return nil
+		if err != nil && !failing { // düzelene kadar bir kez
+			failing = true
+			p.log.Error("yerel kanal açılamadı; yeniden denenecek", "ad", p.name, "err", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(pipeRetry):
+		}
+	}
+}
+
+// accept h'den başlayarak bağlantıları kabul eder; yeni örnek açılamazsa döner. Yenisi,
+// eldeki örnek kapanmadan açılır: ad boşta kalıp başkasının eline geçmez.
+func (p pipe) accept(ctx context.Context, h windows.Handle) error {
+	for {
+		cerr := connectPipe(ctx, h)
+		if ctx.Err() != nil {
+			windows.CloseHandle(h)
+			return nil
+		}
+		next, err := p.create(0)
+		if cerr != nil {
+			p.log.Error("yerel kanal", "ad", p.name, "err", cerr)
+			windows.CloseHandle(h)
+		} else {
+			go p.serve(ctx, os.NewFile(uintptr(h), p.name))
+		}
+		if err != nil {
+			return err
+		}
+		h = next
+	}
 }
 
 func (p pipe) create(flags uint32) (windows.Handle, error) {

@@ -52,6 +52,11 @@ func (f files) load(name string, v any) (bad bool, err error) {
 	if errors.As(err, &pe) { // okunamıyor: dosya yerinde kalsın
 		return false, err
 	}
+	return true, f.aside(name)
+}
+
+// aside geçersiz dosyayı kenara alır.
+func (f files) aside(name string) error {
 	p := filepath.Join(f.dir, name)
-	return true, os.Rename(p, p+".bad")
+	return os.Rename(p, p+".bad")
 }

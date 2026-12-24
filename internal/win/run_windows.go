@@ -33,6 +33,7 @@ func (r *Engine) Run(ctx context.Context) error {
 	restore := func() { _ = enforce.Restore(append(redirects, browsers), log) }
 	var enf *enforce.Enforcer
 	r.Options.RulesChanged = func() { Flush(); enf.Poke() } // önbellekteki yanıt eski kuralı yaşatmasın
+	r.Options.Zones = &Zones{}
 	e, err := core.Open(r.Options)
 	if err != nil {
 		restore()
@@ -67,12 +68,11 @@ func (r *Engine) Run(ctx context.Context) error {
 		Log: log,
 	})
 	if r.Pipe {
-		if err := ServePipe(ctx, EnginePipe(e)); err != nil {
-			restore()
-			return err
-		}
-		if err := serveApp(ctx, e, r.Options.Dir); err != nil { // kurallar uygulamasız da işler
-			log.Error("kendi uygulamasının kanalı açılamadı", "err", err)
+		go ServePipe(ctx, EnginePipe(e))
+		if g, err := gate.Open(e, gate.Options{Dir: r.Options.Dir, Name: "Bu bilgisayardaki Güvenlik ağı uygulaması"}); err != nil {
+			log.Error("kendi uygulamasının kapısı açılamadı", "err", err) // kurallar uygulamasız da işler
+		} else {
+			go ServePipe(ctx, AppPipe(g, log))
 		}
 	}
 	saver := make(chan struct{})
@@ -80,14 +80,6 @@ func (r *Engine) Run(ctx context.Context) error {
 	enf.Run(ctx)
 	<-saver
 	return nil
-}
-
-func serveApp(ctx context.Context, e *core.Engine, dir string) error {
-	g, err := gate.Open(e, gate.Options{Dir: dir, Name: "Bu bilgisayardaki Güvenlik ağı uygulaması"})
-	if err != nil {
-		return err
-	}
-	return ServePipe(ctx, AppPipe(g, e.Log()))
 }
 
 // RunService hizmet olarak çalışır.
