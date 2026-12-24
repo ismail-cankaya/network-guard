@@ -1,0 +1,203 @@
+package core
+
+import (
+	"bufio"
+	"encoding/json"
+	"net"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"networkguard/contract"
+)
+
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+func open(t *testing.T, dir string, c *clock) *Engine {
+	t.Helper()
+	e, err := Open(Options{Dir: dir, Version: "0.0.0", Platform: "test", Now: c.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.SetHealth(Health{Active: true})
+	return e
+}
+
+func newClock() *clock { return &clock{time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)} }
+
+// match: want'taki "*" her değere uyar.
+func match(want, got any) bool {
+	if want == "*" {
+		return true
+	}
+	w, ok := want.(map[string]any)
+	if !ok {
+		if ws, ok := want.([]any); ok {
+			gs, ok := got.([]any)
+			if !ok || len(ws) != len(gs) {
+				return false
+			}
+			for i := range ws {
+				if !match(ws[i], gs[i]) {
+					return false
+				}
+			}
+			return true
+		}
+		return reflect.DeepEqual(want, got)
+	}
+	g, ok := got.(map[string]any)
+	if !ok || len(w) != len(g) {
+		return false
+	}
+	for k, v := range w {
+		if x, ok := g[k]; !ok || !match(v, x) {
+			return false
+		}
+	}
+	return true
+}
+
+// TestMessages sözleşmenin örneklerini gerçek bağlantı biçimiyle (satır satır JSON) dener.
+func TestMessages(t *testing.T) {
+	b, err := contract.Vectors.ReadFile("vectors/messages.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Steps []struct {
+			Name    string
+			Request json.RawMessage
+			Result  any
+			Error   map[string]any
+		}
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	e := open(t, t.TempDir(), newClock())
+	here, there := net.Pipe()
+	go e.Serve(t.Context(), there)
+	defer here.Close()
+	in := bufio.NewScanner(here)
+	for _, s := range v.Steps {
+		var line strings.Builder
+		_ = json.NewEncoder(&line).Encode(s.Request)
+		if _, err := here.Write([]byte(line.String())); err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]any
+		for got == nil || got["event"] != nil { // araya giren olaylar
+			if !in.Scan() {
+				t.Fatal("bağlantı kapandı")
+			}
+			got = nil
+			_ = json.Unmarshal(in.Bytes(), &got)
+		}
+		if s.Error != nil {
+			ge, _ := got["error"].(map[string]any)
+			if ge == nil || ge["code"] != s.Error["code"] || !reflect.DeepEqual(ge["data"], s.Error["data"]) {
+				t.Errorf("%s: %s", s.Name, in.Text())
+			}
+		} else if !match(s.Result, got["result"]) {
+			t.Errorf("%s: %s", s.Name, in.Text())
+		}
+	}
+}
+
+func call(t *testing.T, e *Engine, from contract.From, method, params string) contract.Message {
+	t.Helper()
+	return e.Handle(contract.Message{V: 1, ID: 1, Method: method, From: &from, Params: json.RawMessage(params)})
+}
+
+var (
+	local = contract.From{Local: true, Proof: true}
+	phone = contract.From{ID: "tel-1", Proof: true}
+)
+
+func must(t *testing.T, m contract.Message) contract.Message {
+	t.Helper()
+	if m.Error != nil {
+		t.Fatal(m.Error)
+	}
+	return m
+}
+
+func setup(t *testing.T, e *Engine) {
+	t.Helper()
+	must(t, call(t, e, local, contract.MethodManagersSet, `{"id":"tel-1","name":"Telefon"}`))
+	must(t, call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":3,"mode":"list","sites":[{"site":"kapali.com","action":"block"}]}}`))
+}
+
+func TestSurvivesRestart(t *testing.T) {
+	dir, c := t.TempDir(), newClock()
+	e := open(t, dir, c)
+	setup(t, e)
+	if !e.Blocked("a.kapali.com") || e.Blocked("acik.com") {
+		t.Fatal("kural uygulanmadı")
+	}
+	e.tick()
+	e = open(t, dir, c)
+	if !e.Blocked("kapali.com") {
+		t.Error("kural yeniden başlayınca kayboldu")
+	}
+	if r := call(t, e, phone, contract.MethodRulesPut, `{"list":{"seq":3,"mode":"free","sites":[]}}`); r.Error == nil || r.Error.Code != contract.CodeStale {
+		t.Errorf("eski liste yeniden başlayınca kabul edildi: %+v", r)
+	}
+	if s := string(must(t, call(t, e, phone, contract.MethodLogGet, `{}`)).Result); !strings.Contains(s, "a.kapali.com") || strings.Contains(s, "acik.com") {
+		t.Error("kayıt:", s)
+	}
+}
+
+func TestLogKeepsOneDay(t *testing.T) {
+	dir, c := t.TempDir(), newClock()
+	e := open(t, dir, c)
+	setup(t, e)
+	e.Blocked("kapali.com")
+	c.t = c.t.Add(23 * time.Hour)
+	e.Blocked("b.kapali.com")
+	c.t = c.t.Add(time.Hour)
+	e.tick()
+	b, err := os.ReadFile(filepath.Join(dir, fileLog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(b); strings.Contains(s, `"kapali.com"`) || !strings.Contains(s, "b.kapali.com") {
+		t.Error("dosyada:", s)
+	}
+}
+
+func TestBrokenRulesFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, fileRules), []byte("{yarım"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := open(t, dir, newClock())
+	must(t, call(t, e, local, contract.MethodManagersSet, `{"id":"tel-1","name":"Telefon"}`))
+	if s := string(must(t, call(t, e, phone, contract.MethodStatus, `{}`)).Result); !strings.Contains(s, `"rulesLost":true`) {
+		t.Error("yönetici öğrenmedi:", s)
+	}
+	if e.Blocked("example.com") {
+		t.Error("bozuk dosya interneti kapattı")
+	}
+}
+
+func TestNotAppliedWhileInactive(t *testing.T) {
+	e := open(t, t.TempDir(), newClock())
+	setup(t, e)
+	var events int
+	defer e.Subscribe(func(contract.Message) { events++ })()
+	e.SetHealth(Health{Problem: "redirect"})
+	e.SetHealth(Health{Problem: "redirect"})
+	if events != 1 {
+		t.Errorf("%d olay", events)
+	}
+	if s := string(must(t, call(t, e, phone, contract.MethodStatus, `{}`)).Result); !strings.Contains(s, `"applied":false`) {
+		t.Error(s)
+	}
+}

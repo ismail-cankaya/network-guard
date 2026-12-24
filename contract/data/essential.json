@@ -1,0 +1,14 @@
+{
+  "about": "Hiçbir kipte kapanmayan sistem adresleri: bağlantı denetimi, saat eşitleme, sertifika iptali.",
+  "names": [
+    "msftconnecttest.com",
+    "msftncsi.com",
+    "time.windows.com",
+    "connectivitycheck.gstatic.com",
+    "connectivitycheck.android.com",
+    "time.android.com",
+    "time.google.com",
+    "ocsp.digicert.com",
+    "ocsp.pki.goog"
+  ]
+}

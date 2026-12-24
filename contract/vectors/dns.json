@@ -1,0 +1,14 @@
+{
+  "about": "DNS iletileri (onaltılık). name ve type sorudan okunur; blocked, kapalı siteye verilen yanıttır. error: çözülemez, reply dönen yanıttır.",
+  "cases": [
+    {"query": "123401000001000000000000076578616d706c6503636f6d0000010001",
+     "name": "example.com", "type": 1,
+     "blocked": "123481830001000000000000076578616d706c6503636f6d0000010001"},
+    {"query": "abcd0120000100000000000107455841 4d504c4503636f6d00001c00010000291000000000000000",
+     "name": "example.com", "type": 28,
+     "blocked": "abcd8183000100000000000007455841 4d504c4503636f6d00001c0001"},
+    {"query": "00010100000100000000000003612e6203636f6d0000010001", "error": true, "reply": "000181810000000000000000"},
+    {"query": "000101000001000000000000c00c00010001", "error": true, "reply": "000181810000000000000000"},
+    {"query": "00010100000200000000000001610000010001", "error": true, "reply": "000181810000000000000000"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "about": "Listenin denetimi. error: invalid ya da update_required; yoksa kabul edilir ve out saklanır.",
+  "cases": [
+    {"name": "adlar sadeleşir", "in": {"seq": 1, "mode": "list", "sites": [{"site": "https://www.Example.com/", "action": "block"}]},
+     "out": {"seq": 1, "mode": "list", "sites": [{"site": "example.com", "action": "block"}]}},
+    {"name": "bilinmeyen alan", "in": {"seq": 1, "mode": "list", "sites": [], "future": true}, "error": "update_required"},
+    {"name": "sitede bilinmeyen alan", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a.com", "action": "block", "future": 1}]}, "error": "update_required"},
+    {"name": "bilinmeyen kip", "in": {"seq": 1, "mode": "x", "sites": []}, "error": "invalid"},
+    {"name": "geçersiz site", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a b", "action": "block"}]}, "error": "invalid"},
+    {"name": "bilinmeyen eylem", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a.com", "action": "x"}]}, "error": "invalid"},
+    {"name": "aynı site iki kez", "in": {"seq": 1, "mode": "list", "sites": [{"site": "a.com", "action": "block"}, {"site": "www.a.com", "action": "block"}]}, "error": "invalid"},
+    {"name": "eksi sıra", "in": {"seq": -1, "mode": "list", "sites": []}, "error": "invalid"}
+  ]
+}

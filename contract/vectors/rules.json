@@ -1,0 +1,45 @@
+{
+  "about": "Liste, an ve sorulan adlar; reason boşsa site açık. now cihazın yerel saatidir.",
+  "cases": [
+    {
+      "name": "liste yokken her şey açık",
+      "list": {"seq": 0, "mode": "list", "sites": []},
+      "now": "2026-01-05T12:00:00",
+      "ask": [{"name": "example.com", "block": false}]
+    },
+    {
+      "name": "site ve alt adları kapanır, benzer ad kapanmaz",
+      "list": {"seq": 1, "mode": "list", "sites": [
+        {"site": "youtube.com", "action": "block", "name": "YouTube", "with": ["youtu.be", "ytimg.com"]}
+      ]},
+      "now": "2026-01-05T12:00:00",
+      "ask": [
+        {"name": "youtube.com", "block": true, "reason": "site", "rule": "youtube.com"},
+        {"name": "WWW.YouTube.com.", "block": true, "reason": "site", "rule": "youtube.com"},
+        {"name": "i.ytimg.com", "block": true, "reason": "site", "rule": "youtube.com"},
+        {"name": "youtu.be", "block": true, "reason": "site", "rule": "youtube.com"},
+        {"name": "notyoutube.com", "block": false},
+        {"name": "youtube.com.example.org", "block": false},
+        {"name": "com", "block": false, "reason": "system"}
+      ]
+    },
+    {
+      "name": "serbest kipte kural uygulanmaz",
+      "list": {"seq": 2, "mode": "free", "sites": [{"site": "example.com", "action": "block"}]},
+      "now": "2026-01-05T12:00:00",
+      "ask": [{"name": "example.com", "block": false}]
+    },
+    {
+      "name": "siteler kapalı kipinde yalnız sistem ve yerel ağ açık",
+      "list": {"seq": 3, "mode": "closed", "sites": []},
+      "now": "2026-01-05T12:00:00",
+      "ask": [
+        {"name": "example.com", "block": true, "reason": "closed"},
+        {"name": "www.msftconnecttest.com", "block": false, "reason": "system"},
+        {"name": "yazici.local", "block": false, "reason": "system"},
+        {"name": "modem", "block": false, "reason": "system"},
+        {"name": "1.0.168.192.in-addr.arpa", "block": false, "reason": "system"}
+      ]
+    }
+  ]
+}

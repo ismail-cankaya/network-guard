@@ -1,0 +1,451 @@
+// Package core, motorun işletim sistemine bağlı olmayan bölümüdür: kuralları ve yönetici
+// listesini saklar, `netguard.*` isteklerini yanıtlar, her sorgunun kararını verir.
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"networkguard/contract"
+	"networkguard/internal/rules"
+)
+
+const (
+	fileRules    = "rules.json"
+	fileManagers = "managers.json"
+	fileLog      = "blocked.json"
+
+	// RoleManager, kuralları gönderen cihazdır.
+	RoleManager = "manager"
+
+	saveLogEvery = time.Minute
+)
+
+// Features, motorun bildikleridir; ekran yalnız bunları gösterir.
+var Features = []string{"sites", "log"}
+
+// Manager, kuralları değiştirebilen eşli cihazdır.
+type Manager struct {
+	ID    string    `json:"id"`
+	Name  string    `json:"name"`
+	Role  string    `json:"role"`
+	Since time.Time `json:"since"`
+}
+
+// Health, kuralların şu an gerçekten uygulanıp uygulanmadığıdır.
+type Health struct {
+	Active bool `json:"active"`
+	// Problem uygulanamama nedenidir (sabit sözcük); boş: sorun yok.
+	Problem string `json:"problem,omitempty"`
+}
+
+// Options, motorun ayarlarıdır.
+type Options struct {
+	Dir      string // motorun kendi klasörü
+	Version  string
+	Platform string // "windows" ya da "android"
+	Now      func() time.Time
+	Log      *slog.Logger
+}
+
+// Engine, motorun durumudur.
+type Engine struct {
+	o Options
+	f files
+
+	mu       sync.Mutex
+	list     rules.List
+	managers []Manager
+	log      blockLog
+	logDirty bool
+	health   Health
+	lost     bool // kural dosyası bozuktu
+	subs     map[int]func(contract.Message)
+	subID    int
+}
+
+// Open kayıtlı durumu okur.
+func Open(o Options) (*Engine, error) {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	e := &Engine{o: o, f: files{o.Dir}, list: rules.Default(), subs: map[int]func(contract.Message){}}
+	var raw json.RawMessage
+	bad, err := e.f.load(fileRules, &raw)
+	if err != nil {
+		return nil, err
+	}
+	if raw != nil {
+		l, err := rules.Parse(raw)
+		if err != nil {
+			return nil, err // yeni sürümün listesi: eski motor onu bozmasın
+		}
+		e.list = l
+	}
+	if bad {
+		e.lost = true
+		o.Log.Error("kural dosyası bozuktu, boş listeyle başlandı")
+	}
+	if bad, err = e.f.load(fileManagers, &e.managers); err != nil {
+		return nil, err
+	} else if bad {
+		o.Log.Error("yönetici listesi bozuktu; yönetici yeniden seçilmeli")
+	}
+	if _, err = e.f.load(fileLog, &e.log); err != nil {
+		return nil, err
+	}
+	e.log.prune(o.Now())
+	return e, nil
+}
+
+// Run süresi dolan kayıtları siler ve günlüğü dosyaya yazar.
+func (e *Engine) Run(ctx context.Context) {
+	t := time.NewTicker(saveLogEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			e.tick()
+			return
+		case <-t.C:
+			e.tick()
+		}
+	}
+}
+
+func (e *Engine) tick() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.log.prune(e.o.Now()) || e.logDirty {
+		e.saveLog()
+	}
+}
+
+// saveLog e.mu altında çağrılır.
+func (e *Engine) saveLog() {
+	if err := e.f.write(fileLog, append(blockLog{}, e.log...)); err != nil {
+		e.o.Log.Warn("kapatılan siteler yazılamadı", "err", err)
+		return
+	}
+	e.logDirty = false
+}
+
+// Blocked, sorulan adın kapalı olup olmadığıdır; kapalıysa kaydeder.
+func (e *Engine) Blocked(name string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now := e.o.Now()
+	d := e.list.Decide(now, name)
+	if d.Block {
+		e.log.add(name, d.Reason, now)
+		e.logDirty = true
+	}
+	return d.Block
+}
+
+// SetHealth uygulanma durumunu yazar; değiştiyse köprüye bildirir.
+func (e *Engine) SetHealth(h Health) {
+	e.mu.Lock()
+	changed := e.health != h
+	e.health = h
+	e.mu.Unlock()
+	if changed {
+		e.changed()
+	}
+}
+
+// Subscribe olayları f'e verir; dönen işlev aboneliği bitirir.
+func (e *Engine) Subscribe(f func(contract.Message)) (cancel func()) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.subID++
+	id := e.subID
+	e.subs[id] = f
+	return func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		delete(e.subs, id)
+	}
+}
+
+func (e *Engine) emit(event string, data any) {
+	b, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	e.mu.Lock()
+	var fs []func(contract.Message)
+	for _, f := range e.subs {
+		fs = append(fs, f)
+	}
+	e.mu.Unlock()
+	for _, f := range fs {
+		f(contract.Message{V: contract.Version, Event: event, Data: b})
+	}
+}
+
+func (e *Engine) changed() { e.emit(contract.EventChanged, struct{}{}) }
+
+func fail(code, msg string) *contract.Error { return &contract.Error{Code: code, Message: msg} }
+
+// Handle tek isteği yanıtlar.
+func (e *Engine) Handle(m contract.Message) contract.Message {
+	out := contract.Message{V: contract.Version, ID: m.ID}
+	res, err := e.dispatch(m)
+	if err == nil {
+		b, merr := json.Marshal(res)
+		if merr == nil {
+			out.Result = b
+			return out
+		}
+		err = fail(contract.CodeInternal, "yanıt kodlanamadı")
+	}
+	var ce *contract.Error
+	if !errors.As(err, &ce) {
+		e.o.Log.Error("istek yapılamadı", "method", m.Method, "err", err)
+		ce = fail(contract.CodeInternal, "istek yapılamadı")
+	}
+	out.Error = ce
+	return out
+}
+
+func (e *Engine) dispatch(m contract.Message) (any, error) {
+	if m.Method == contract.MethodHello { // sürümler burada karşılaştırılır; zarf sürümüne bakılmaz
+		return e.hello(), nil
+	}
+	if m.V < contract.MinVersion || m.V > contract.Version {
+		return nil, fail(contract.CodeUpdate, "sözleşme sürümü uyuşmuyor")
+	}
+	from := contract.From{}
+	if m.From != nil {
+		from = *m.From
+	}
+	switch m.Method {
+	case contract.MethodDevices:
+		return e.devices(from, m.Params)
+	case contract.MethodStatus:
+		return e.status(from), nil
+	case contract.MethodRulesGet, contract.MethodLogGet, contract.MethodLogClear, contract.MethodRulesPut:
+		if err := e.manager(from); err != nil {
+			return nil, err
+		}
+		switch m.Method {
+		case contract.MethodRulesGet:
+			return e.rulesResult(), nil
+		case contract.MethodRulesPut:
+			return e.put(m.Params)
+		case contract.MethodLogClear:
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			e.log = nil
+			e.saveLog()
+			return struct{}{}, nil
+		}
+		return e.blocked(), nil
+	case contract.MethodManagersGet, contract.MethodManagersSet, contract.MethodManagersRemove:
+		return e.manage(from, m)
+	}
+	return nil, fail(contract.CodeUnknown, "bilinmeyen metot")
+}
+
+func (e *Engine) hello() any {
+	return map[string]any{"contract": contract.Version, "minContract": contract.MinVersion,
+		"engine": e.o.Version, "platform": e.o.Platform, "features": Features}
+}
+
+func (e *Engine) roleOf(id string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if i := slices.IndexFunc(e.managers, func(m Manager) bool { return m.ID == id }); i >= 0 && id != "" {
+		return e.managers[i].Role
+	}
+	return ""
+}
+
+// manager isteği yapanın kanıtı olan bir yönetici olduğunu denetler.
+func (e *Engine) manager(from contract.From) error {
+	if from.Local || from.Bridge || e.roleOf(from.ID) == "" {
+		return fail(contract.CodeForbidden, "bu cihaz yönetici değil")
+	}
+	if !from.Proof {
+		return fail(contract.CodeProof, "parola ya da parmak izi gerekli")
+	}
+	return nil
+}
+
+func (e *Engine) status(from contract.From) any {
+	role := ""
+	if !from.Local {
+		role = e.roleOf(from.ID)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	// Yönetici olmayan eşli cihaz kuralların içeriğini de sırasını da görmez.
+	res := map[string]any{"engine": e.o.Version, "platform": e.o.Platform, "features": Features,
+		"hasManager": len(e.managers) > 0, "health": e.health}
+	if role != "" {
+		res["role"] = role
+		res["seq"] = e.list.Seq
+		res["applied"] = e.health.Active
+		if e.lost {
+			res["rulesLost"] = true
+		}
+	}
+	return res
+}
+
+// rulesResult rules.get ve rules.put yanıtıdır. applied: liste kaydedildi ve uygulanıyor.
+func (e *Engine) rulesResult() any {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return map[string]any{"list": e.list, "applied": e.health.Active, "health": e.health}
+}
+
+func (e *Engine) put(raw json.RawMessage) (any, error) {
+	var p struct {
+		List json.RawMessage `json:"list"`
+	}
+	if json.Unmarshal(raw, &p) != nil || len(p.List) == 0 {
+		return nil, fail(contract.CodeInvalid, "list gerekli")
+	}
+	l, err := rules.Parse(p.List)
+	if errors.Is(err, rules.ErrNewer) {
+		return nil, fail(contract.CodeUpdate, "bu liste motorun yeni sürümünü istiyor")
+	} else if err != nil {
+		return nil, fail(contract.CodeInvalid, err.Error())
+	}
+	e.mu.Lock()
+	if l.Seq <= e.list.Seq {
+		cur := e.list.Seq
+		e.mu.Unlock()
+		return nil, &contract.Error{Code: contract.CodeStale, Message: "daha yeni bir liste uygulanıyor", Data: map[string]any{"seq": cur}}
+	}
+	if err := e.f.write(fileRules, l); err != nil { // önce dosya: yeniden başlayınca aynı liste
+		e.mu.Unlock()
+		return nil, err
+	}
+	e.list, e.lost = l, false
+	e.mu.Unlock()
+	e.changed()
+	return e.rulesResult(), nil
+}
+
+func (e *Engine) blocked() any {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.log.prune(e.o.Now())
+	out := append([]Entry{}, e.log...)
+	slices.Reverse(out) // yeniden eskiye
+	return map[string]any{"entries": out, "keepHours": int(logKeep / time.Hour)}
+}
+
+type managerParams struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (p managerParams) valid() bool {
+	return p.ID != "" && len(p.ID) <= 64 && utf8.ValidString(p.Name) && len(p.Name) <= 200
+}
+
+// manage yönetici listesidir. Cihazın başındaki parolayla seçer ve çıkarır; yönetici görevini
+// devreder. Kurallar değişmez.
+func (e *Engine) manage(from contract.From, m contract.Message) (any, error) {
+	if !from.Local {
+		if err := e.manager(from); err != nil {
+			return nil, err
+		}
+	} else if !from.Proof {
+		return nil, fail(contract.CodeProof, "parola gerekli")
+	}
+	var p managerParams
+	if m.Method != contract.MethodManagersGet && (json.Unmarshal(m.Params, &p) != nil || !p.valid()) {
+		return nil, fail(contract.CodeInvalid, "id ve name gerekli")
+	}
+	e.mu.Lock()
+	next := slices.Clone(e.managers)
+	switch m.Method {
+	case contract.MethodManagersSet:
+		if e.isManager(p.ID) {
+			break
+		}
+		next = []Manager{{ID: p.ID, Name: p.Name, Role: RoleManager, Since: e.o.Now().UTC().Truncate(time.Second)}}
+	case contract.MethodManagersRemove:
+		next = slices.DeleteFunc(next, func(x Manager) bool { return x.ID == p.ID })
+	}
+	err := e.setManagers(next)
+	e.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if m.Method != contract.MethodManagersGet {
+		e.changed()
+	}
+	return map[string]any{"managers": append([]Manager{}, next...)}, nil
+}
+
+// isManager e.mu altında çağrılır.
+func (e *Engine) isManager(id string) bool {
+	return slices.ContainsFunc(e.managers, func(x Manager) bool { return x.ID == id })
+}
+
+// setManagers e.mu altında çağrılır.
+func (e *Engine) setManagers(next []Manager) error {
+	if slices.Equal(next, e.managers) {
+		return nil
+	}
+	if err := e.f.write(fileManagers, next); err != nil {
+		return err
+	}
+	e.managers = next
+	return nil
+}
+
+// devices, köprünün eşli cihaz listesidir. Eşleşmesi kaldırılan yönetici listeden çıkar: aynı
+// kimlikle sonradan eşleşen başka bir cihaz görevi devralmasın.
+func (e *Engine) devices(from contract.From, raw json.RawMessage) (any, error) {
+	if !from.Bridge {
+		return nil, fail(contract.CodeForbidden, "yalnız köprü")
+	}
+	var p struct {
+		Paired *[]managerParams `json:"paired"`
+	}
+	if json.Unmarshal(raw, &p) != nil || p.Paired == nil {
+		return nil, fail(contract.CodeInvalid, "paired gerekli")
+	}
+	e.mu.Lock()
+	next := slices.DeleteFunc(slices.Clone(e.managers), func(m Manager) bool {
+		return !slices.ContainsFunc(*p.Paired, func(d managerParams) bool { return d.ID == m.ID })
+	})
+	for i := range next {
+		for _, d := range *p.Paired {
+			if d.ID == next[i].ID && d.Name != "" && d.valid() {
+				next[i].Name = d.Name
+			}
+		}
+	}
+	changed := !slices.Equal(next, e.managers)
+	err := e.setManagers(next)
+	ids := []string{}
+	for _, m := range e.managers {
+		ids = append(ids, m.ID)
+	}
+	e.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if changed {
+		e.changed()
+	}
+	// Köprü bildirimleri yalnız yöneticilere yollar.
+	return map[string]any{"managers": ids}, nil
+}
