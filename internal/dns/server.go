@@ -14,7 +14,8 @@ import (
 )
 
 const (
-	maxParallel = 512
+	maxParallel = 512 // UDP sorguları
+	maxTCP      = 64  // TCP bağlantıları; ayrı sayılır ki açık tutulan bağlantılar UDP'yi durdurmasın
 	maxUDP      = 65535
 	tcpIdle     = 10 * time.Second
 	tryTimeout  = 2 * time.Second
@@ -25,6 +26,9 @@ const (
 type Options struct {
 	// Block: name kapalı. Her sorguda çağrılır.
 	Block func(name string) bool
+	// Probe: name motorun kendi denetim sorgusu. Sınırlardan önce sorulur: yoğunluk, yönlendirme
+	// çalışmıyor sanılıp kurallar bırakılmasın. Hızlı dönmelidir; nil olabilir.
+	Probe func(name string) bool
 	// Upstream, olağan DNS sunucularıdır; her sorguda çağrılır, önbelleği çağırana kalır.
 	Upstream func() []netip.AddrPort
 	// Dial testler içindir; nil → net.Dialer.
@@ -34,11 +38,12 @@ type Options struct {
 
 // Server, UDP ve TCP'de aynı adresi dinler.
 type Server struct {
-	o   Options
-	udp net.PacketConn
-	tcp net.Listener
-	sem chan struct{}
-	wg  sync.WaitGroup
+	o      Options
+	udp    net.PacketConn
+	tcp    net.Listener
+	sem    chan struct{} // UDP
+	tcpSem chan struct{}
+	wg     sync.WaitGroup
 }
 
 // Listen addr'ı ("127.53.53.53:53") açar.
@@ -58,7 +63,7 @@ func Listen(addr string, o Options) (*Server, error) {
 		l.Close()
 		return nil, err
 	}
-	return &Server{o: o, udp: p, tcp: l, sem: make(chan struct{}, maxParallel)}, nil
+	return &Server{o: o, udp: p, tcp: l, sem: make(chan struct{}, maxParallel), tcpSem: make(chan struct{}, maxTCP)}, nil
 }
 
 // Addr dinlenen adrestir.
@@ -81,15 +86,15 @@ func (s *Server) Run(ctx context.Context) error {
 }
 
 // start işi sınırın içinde başlatır; doluysa sorgu düşer, istemci yeniden sorar.
-func (s *Server) start(f func()) bool {
+func (s *Server) start(sem chan struct{}, f func()) bool {
 	select {
-	case s.sem <- struct{}{}:
+	case sem <- struct{}{}:
 	default:
 		return false
 	}
 	s.wg.Add(1)
 	go func() {
-		defer func() { <-s.sem; s.wg.Done() }()
+		defer func() { <-sem; s.wg.Done() }()
 		f()
 	}()
 	return true
@@ -110,7 +115,11 @@ func (s *Server) serveUDP(ctx context.Context) error {
 			continue // Windows, kapanan istemci için "bağlantı sıfırlandı" verir
 		}
 		q := append([]byte(nil), buf[:n]...)
-		s.start(func() {
+		if r := s.probe(q); r != nil {
+			_, _ = s.udp.WriteTo(r, from)
+			continue
+		}
+		s.start(s.sem, func() {
 			if r := s.Answer(ctx, q, "udp"); r != nil {
 				_, _ = s.udp.WriteTo(r, from)
 			}
@@ -127,7 +136,7 @@ func (s *Server) serveTCP(ctx context.Context) error {
 			}
 			return err
 		}
-		if !s.start(func() {
+		if !s.start(s.tcpSem, func() {
 			defer c.Close()
 			defer context.AfterFunc(ctx, func() { c.Close() })()
 			for {
@@ -147,6 +156,17 @@ func (s *Server) serveTCP(ctx context.Context) error {
 	}
 }
 
+// probe denetim sorgusunun yanıtıdır; başka sorguda nil.
+func (s *Server) probe(q []byte) []byte {
+	if s.o.Probe == nil || !isQuery(q) || opcode(q) != 0 {
+		return nil
+	}
+	if x, err := ParseQuestion(q); err != nil || !s.o.Probe(x.Name) {
+		return nil
+	}
+	return Reply(q, RcodeNXDomain)
+}
+
 // Answer tek sorguyu yanıtlar; yanıtlanmayacak girdide nil.
 func (s *Server) Answer(ctx context.Context, q []byte, network string) []byte {
 	if !isQuery(q) {
@@ -154,6 +174,9 @@ func (s *Server) Answer(ctx context.Context, q []byte, network string) []byte {
 	}
 	if opcode(q) != 0 {
 		return Reply(q, RcodeNotImpl)
+	}
+	if r := s.probe(q); r != nil { // TCP'den gelen
+		return r
 	}
 	x, err := ParseQuestion(q)
 	if err != nil {

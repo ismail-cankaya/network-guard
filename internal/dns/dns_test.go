@@ -213,3 +213,43 @@ func FuzzParse(f *testing.F) {
 		_ = Reply(m, RcodeFormat)
 	})
 }
+
+// Yerleri dolduran bir program ne öteki sorguları ne de motorun denetimini durdurabilir: denetim
+// yanıtsız kalırsa motor kuralları bırakır.
+func TestFullServerStillAnswers(t *testing.T) {
+	s, err := Listen("127.0.0.1:0", Options{
+		Block:    func(n string) bool { return n == "kapali.com" },
+		Probe:    func(n string) bool { return n == "denetim.internal" },
+		Upstream: func() []netip.AddrPort { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go s.Run(t.Context())
+	for range maxParallel + 100 {
+		c, err := net.Dial("tcp", s.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+	}
+	for end := time.Now().Add(5 * time.Second); len(s.tcpSem) < maxTCP; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("TCP yerleri dolmadı")
+		}
+	}
+	q := query(1, "kapali.com")
+	if r := ask(t, s, "udp", q); !bytes.Equal(r, Reply(q, RcodeNXDomain)) {
+		t.Errorf("TCP doluyken UDP: %x", r)
+	}
+	for range cap(s.sem) {
+		s.sem <- struct{}{}
+	}
+	q = query(2, "denetim.internal")
+	if r := ask(t, s, "udp", q); !bytes.Equal(r, Reply(q, RcodeNXDomain)) {
+		t.Errorf("UDP doluyken denetim: %x", r)
+	}
+	for range cap(s.sem) {
+		<-s.sem
+	}
+}

@@ -43,7 +43,8 @@ func (r *Engine) Run(ctx context.Context) error {
 		Redirects: redirects,
 		Serve: func(ctx context.Context) (<-chan error, error) {
 			s, err := dns.Listen(Address.String(), dns.Options{
-				Block:    func(name string) bool { return enf.Seen(name) || e.Blocked(name) },
+				Block:    e.Blocked,
+				Probe:    enf.Seen,
 				Upstream: func() []netip.AddrPort { return n.Upstream() },
 				Log:      log,
 			})
