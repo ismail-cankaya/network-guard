@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Güvenlik ağı</string>
+    <string name="gate_name">Bu telefondaki Güvenlik ağı uygulaması</string>
     <string name="channel_state">Durum</string>
     <string name="channel_problem">Kurallar uygulanamıyor</string>
     <string name="running">Site kuralları uygulanıyor</string>
@@ -9,7 +10,7 @@
     <string name="problem_vpn">Başka bir VPN açık olduğu için kurallar uygulanmıyor. O kapanınca yeniden başlar; şimdi açmak için dokunun.</string>
     <string name="setup_text">Güvenlik ağı, seçilen siteleri bu telefonda kapatmak için Android\'in VPN iznini kullanır. İnternet trafiğiniz bir yere gönderilmez; yalnız site adları telefonun içinde denetlenir.</string>
     <string name="setup_other_vpn">Başka bir VPN açık. Devam ederseniz o kapanır.</string>
-    <string name="setup_ready">İzin verildi. Kuralları Uzaktan Kontrol uygulamasından seçilen yönetici gönderir.</string>
+    <string name="setup_ready">İzin verildi. Kurallar artık bu telefonda uygulanabilir.</string>
     <string name="setup_denied">İzin verilmedi. Kurallar uygulanamaz, internet açık kalır.</string>
     <string name="allow">Devam</string>
     <string name="close">Kapat</string>

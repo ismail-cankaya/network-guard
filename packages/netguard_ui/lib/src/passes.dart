@@ -9,6 +9,7 @@ import 'schedules.dart';
 import 'sites.dart';
 import 'texts.dart';
 import 'widgets.dart';
+import 'language.dart';
 
 /// Süreli izin ve yasaklar; süresi dolan kendiliğinden kaybolur.
 class PassesGroup extends StatefulWidget {
@@ -39,31 +40,35 @@ class _PassesGroupState extends State<PassesGroup> {
   Widget build(BuildContext context) {
     final list = widget.controller.list!;
     return Group(
-      title: 'Süreli izin',
+      title: tx('Süreli izin', 'Timed pass'),
       children: [
         for (final p in list.passes(DateTime.now()))
           GuardRow(
             icon: p.allow ? Icons.lock_open : Icons.timer_outlined,
-            title: '${p.sites.isEmpty ? 'Bütün siteler' : sitesText(list, p.sites)} ${p.allow ? 'açık' : 'kapalı'}',
+            title:
+                '${p.sites.isEmpty ? tx('Bütün siteler', 'All sites') : sitesText(list, p.sites)} ${p.allow ? tx('açık', 'open') : tx('kapalı', 'blocked')}',
             subtitle: [
               if (p.until case final u?)
-                'Bitiş ${clockText(u.hour, u.minute)}'
+                tx('Bitiş ${clockText(u.hour, u.minute)}', 'Ends ${clockText(u.hour, u.minute)}')
               else
-                '${minutesText(p.minutes)}, cihaza ulaşınca başlar',
+                tx(
+                  '${minutesText(p.minutes)}, cihaza ulaşınca başlar',
+                  '${minutesText(p.minutes)}, starts when it reaches the device',
+                ),
               if (p.profile.isNotEmpty) profileName(list, p.profile),
             ].join(' · '),
             end: TextButton(
               onPressed: () => widget.onRun(() => widget.controller.edit(GuardEdit.item('passes', p.id, null))),
-              child: const Text('Bitir'),
+              child: Text(tx('Bitir', 'End')),
             ),
           ),
         GuardRow(
           icon: Icons.more_time,
-          title: 'Süreli izin ya da yasak ver',
-          subtitle: 'Süre dolunca eski kurallara döner',
+          title: tx('Süreli izin ya da yasak ver', 'Add a timed pass or block'),
+          subtitle: tx('Süre dolunca eski kurallara döner', 'Goes back to the previous rules when time is up'),
           onTap: () => pushGuardPage(
             context,
-            'Süreli izin',
+            tx('Süreli izin', 'Timed pass'),
             PassEditor(list: list, onSave: (p) => widget.onRun(() => widget.controller.edit(GuardEdit.pass(p)))),
           ),
         ),
@@ -92,30 +97,30 @@ class _PassEditorState extends State<PassEditor> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Group(
-        title: 'Ne olsun',
+        title: tx('Ne olsun', 'What happens'),
         children: [
           RadioGroup<bool>(
             groupValue: _allow,
             onChanged: (v) => setState(() => _allow = v!),
-            child: const Column(
+            child: Column(
               children: [
-                RadioListTile<bool>(value: true, title: Text('Açık olsun')),
-                RadioListTile<bool>(value: false, title: Text('Kapalı olsun')),
+                RadioListTile<bool>(value: true, title: Text(tx('Açık olsun', 'Open'))),
+                RadioListTile<bool>(value: false, title: Text(tx('Kapalı olsun', 'Blocked'))),
               ],
             ),
           ),
         ],
       ),
       Group(
-        title: 'Hangi siteler',
+        title: tx('Hangi siteler', 'Which sites'),
         children: [
           RadioGroup<bool>(
             groupValue: _all,
             onChanged: (v) => setState(() => _all = v!),
-            child: const Column(
+            child: Column(
               children: [
-                RadioListTile<bool>(value: true, title: Text('Bütün siteler')),
-                RadioListTile<bool>(value: false, title: Text('Seçilen siteler')),
+                RadioListTile<bool>(value: true, title: Text(tx('Bütün siteler', 'All sites'))),
+                RadioListTile<bool>(value: false, title: Text(tx('Seçilen siteler', 'Selected sites'))),
               ],
             ),
           ),
@@ -123,7 +128,7 @@ class _PassEditorState extends State<PassEditor> {
         ],
       ),
       Group(
-        title: 'Ne kadar',
+        title: tx('Ne kadar', 'How long'),
         children: [
           Padding(
             padding: const EdgeInsets.all(12),

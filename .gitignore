@@ -3,6 +3,7 @@
 *.exe
 build/
 .gradle/
+.cxx/
 .dart_tool/
 /packages/*/pubspec.lock
 .idea/
@@ -19,3 +20,5 @@ key.properties
 
 # Motorun çalışma verisi
 /data/
+/app/pubspec.lock
+/app/.flutter-plugins-dependencies

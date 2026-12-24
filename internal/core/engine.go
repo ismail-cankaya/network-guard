@@ -284,6 +284,9 @@ func (e *Engine) dispatch(m contract.Message) (any, error) {
 	if m.From != nil {
 		from = *m.From
 	}
+	if from.ID == contract.AppID && !from.App {
+		return nil, fail(contract.CodeForbidden, "bu kimlik Güvenlik ağının kendi uygulamasınındır")
+	}
 	switch m.Method {
 	case contract.MethodDevices:
 		return e.devices(from, m.Params)
@@ -328,6 +331,19 @@ func (e *Engine) roleOf(id string) string {
 		return e.managers[i].Role
 	}
 	return ""
+}
+
+func (e *Engine) managed() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return len(e.managers) > 0
+}
+
+// HasPeople: köprü cihazın kişilerini bildirmiş.
+func (e *Engine) HasPeople() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return len(e.people.List) > 0
 }
 
 // manager isteği yapanın kanıtı olan bir yönetici olduğunu denetler.
@@ -474,7 +490,12 @@ func (p managerParams) valid() bool {
 // manage yönetici listesidir. Cihazın başındaki parolayla seçer ve çıkarır; yönetici görevini
 // devreder. Kurallar değişmez.
 func (e *Engine) manage(from contract.From, m contract.Message) (any, error) {
-	if !from.Local {
+	claim := from.App && m.Method == contract.MethodManagersSet && !e.managed()
+	if claim {
+		if !from.Proof {
+			return nil, fail(contract.CodeProof, "parola gerekli")
+		}
+	} else if !from.Local {
 		if err := e.manager(from); err != nil {
 			return nil, err
 		}
@@ -493,6 +514,13 @@ func (e *Engine) manage(from contract.From, m contract.Message) (any, error) {
 	}
 	if p.Role != RoleManager && p.Role != RoleBackup {
 		return nil, fail(contract.CodeInvalid, "role")
+	}
+	// Kendi uygulaması yönetirken görevi yalnız o bırakır: köprünün parolasını bilmek yetmez (ADR-0023).
+	if from.Local && m.Method != contract.MethodManagersGet && e.roleOf(contract.AppID) == RoleManager {
+		return nil, fail(contract.CodeForbidden, "kuralları Güvenlik ağı uygulaması yönetiyor; önce oradan bırakılmalı")
+	}
+	if p.ID == contract.AppID && !from.App {
+		return nil, fail(contract.CodeForbidden, "kendi uygulaması buradan seçilemez")
 	}
 	// Yedek yalnız kendisi için karar verir: görevi devralır ya da yedeklikten çıkar.
 	if !from.Local && m.Method != contract.MethodManagersGet && e.roleOf(from.ID) == RoleBackup && p.ID != from.ID {
@@ -559,18 +587,19 @@ func (e *Engine) devices(from contract.From, raw json.RawMessage) (any, error) {
 	if json.Unmarshal(raw, &p) != nil || p.Paired == nil {
 		return nil, fail(contract.CodeInvalid, "paired gerekli")
 	}
+	paired := slices.DeleteFunc(slices.Clone(*p.Paired), func(d managerParams) bool { return d.ID == contract.AppID })
 	e.mu.Lock()
 	next := slices.DeleteFunc(slices.Clone(e.managers), func(m Manager) bool {
-		return !slices.ContainsFunc(*p.Paired, func(d managerParams) bool { return d.ID == m.ID })
+		return m.ID != contract.AppID && !slices.ContainsFunc(paired, func(d managerParams) bool { return d.ID == m.ID })
 	})
 	for i := range next {
-		for _, d := range *p.Paired {
+		for _, d := range paired {
 			if d.ID == next[i].ID && d.Name != "" && d.valid() {
 				next[i].Name = d.Name
 			}
 		}
 	}
-	e.paired = *p.Paired
+	e.paired = paired
 	changed := !slices.Equal(next, e.managers)
 	err := e.setManagers(next)
 	ids := []string{}

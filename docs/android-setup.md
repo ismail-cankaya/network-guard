@@ -6,11 +6,13 @@
 Uzaktan kontrol ile **aynı anahtar** gerekir; yoksa iki uygulama birbirine bağlanmaz.
 
 1. `android/key.properties.example` dosyasını `android/key.properties` olarak kopyalayın, uzaktan kontroldeki değerleri yazın. Bu dosya depoya girmez.
-2. `cd android && gradle :app:assembleRelease` (Gradle 9.5, JDK 17 ya da üstü, Android SDK 36).
+2. `cd android && gradle :app:assembleRelease` (Gradle 9.5, JDK 17 ya da üstü, Android SDK 36, Flutter). Önce `FLUTTER_ROOT` ortam değişkenini ya da `android/local.properties` içinde `flutter.sdk` yolunu verin ve `app` klasöründe `flutter pub get` çalıştırın.
 3. APK: `android/app/build/outputs/apk/release/app-release.apk`
 
 ## Kurma
-1. Denetlenecek telefonda Uzaktan Kontrol'ün ayarlarında, erişim sayfasında **Güvenlik ağı → Kur** (5.7.4) ya da APK'yı elle kurun. Uygulama listesinde simgesi görünmez.
+Tek başına kullanmak için APK'yı kurun ve **Güvenlik ağı** simgesini açın: [kılavuz](user-guide.md#tek-başına-kullanma). Uzaktan Kontrol ile:
+
+1. Denetlenecek telefonda Uzaktan Kontrol'ün ayarlarında, erişim sayfasında **Güvenlik ağı → Kur** (5.7.4) ya da APK'yı elle kurun.
 2. Uzaktan Kontrol'de **Güvenlik ağı** sayfasını açın, istenen VPN iznini verin.
 3. Ebeveyn parolasını belirleyin ve yöneticiyi seçin.
 

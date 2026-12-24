@@ -5,6 +5,7 @@ import 'link.dart';
 import 'model.dart';
 import 'texts.dart';
 import 'widgets.dart';
+import 'language.dart';
 
 /// Köprünün denetim günlüğü, en yenisi başta.
 class AuditView extends StatefulWidget {
@@ -30,7 +31,7 @@ class _AuditViewState extends State<AuditView> {
             child: switch (r.error) {
               null => const CircularProgressIndicator(),
               GuardException(:final message) => Text(message),
-              _ => const Text('Okunamadı'),
+              _ => Text(tx('Okunamadı', 'Couldn\'t be read')),
             },
           ),
         );
@@ -38,7 +39,7 @@ class _AuditViewState extends State<AuditView> {
       final now = DateTime.now();
       return Group(
         children: [
-          if (list.isEmpty) const GuardRow(title: 'Kayıt yok'),
+          if (list.isEmpty) GuardRow(title: tx('Kayıt yok', 'No entries')),
           for (final e in list)
             GuardRow(
               title: auditText(e),

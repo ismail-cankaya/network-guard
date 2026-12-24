@@ -20,6 +20,8 @@ Başlat'a sağ tıklayıp **Terminal (Yönetici)** açın, dosyanın olduğu kla
 
 Uzaktan Kontrol 5.7.4 ile: **Ayarlar → Bu PC'ye erişim → Güvenlik ağı → Kur**. Dosya indirilir, doğrulanır, Windows yönetici onayı sorar. Aynı yerden güncellenir.
 
+Kendi uygulamasıyla: `network-guard-app.zip` dosyasını `C:\Program Files\Network Guard App` klasörüne açın ve `network-guard.exe`'yi çalıştırın; motoru **Kur** düğmesi kurar. Program yönetici olarak çalıştığından, herkesin yazabildiği bir klasörde (İndirilenler gibi) bırakmayın.
+
 Elle:
 
 ```powershell

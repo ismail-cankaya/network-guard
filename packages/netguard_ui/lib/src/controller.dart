@@ -20,7 +20,7 @@ enum GuardDelivery {
 
 /// Tek bir cihazın Güvenlik ağı. [local]: ekran, denetlenen cihazın kendisinde açık.
 class GuardController extends ChangeNotifier {
-  GuardController(this.link, {this.id = '', this.approver, this.store, this.local = false}) {
+  GuardController(this.link, {this.id = '', this.approver, this.store, this.local = false, this.own = false}) {
     _sub = link.changes.listen((_) => unawaited(refresh()), onError: (Object _) {});
     unawaited(_loaded = _load());
     unawaited(refresh());
@@ -39,6 +39,9 @@ class GuardController extends ChangeNotifier {
   final GuardLink link;
   final GuardApprover? approver;
   final bool local;
+
+  /// Ekran Güvenlik ağının kendi uygulamasında: bu cihazın kurallarını başındaki kişi yönetir (ADR-0023).
+  final bool own;
   late final StreamSubscription<void> _sub;
   bool _disposed = false;
 

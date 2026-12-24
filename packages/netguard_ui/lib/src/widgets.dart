@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'link.dart';
+import 'language.dart';
 
 /// Eylemi yapar; olmazsa nedenini bildirimle gösterir.
 Future<bool> guardTry(BuildContext context, Future<void> Function() f) async {
@@ -178,13 +179,18 @@ class _SecretDialogState extends State<SecretDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.windows) ...[
-          const Text('Bu cihazda ebeveyn parolası yok; bir Windows yöneticisinin adını ve parolasını yazın.'),
+          Text(
+            tx(
+              'Bu cihazda ebeveyn parolası yok; bir Windows yöneticisinin adını ve parolasını yazın.',
+              'This device has no parent password; enter the name and password of a Windows administrator.',
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _account,
             autofocus: true,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Yönetici hesabı'),
+            decoration: InputDecoration(labelText: tx('Yönetici hesabı', 'Administrator account')),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
@@ -196,7 +202,7 @@ class _SecretDialogState extends State<SecretDialog> {
           enableSuggestions: false,
           autocorrect: false,
           decoration: InputDecoration(
-            labelText: widget.windows ? 'Parola' : 'Ebeveyn parolası',
+            labelText: widget.windows ? tx('Parola', 'Password') : tx('Ebeveyn parolası', 'Parent password'),
             errorText: _error,
             errorMaxLines: 4,
           ),
@@ -206,8 +212,8 @@ class _SecretDialogState extends State<SecretDialog> {
       ],
     ),
     actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Vazgeç')),
-      FilledButton(onPressed: _busy || !_ready ? null : _submit, child: const Text('Aç')),
+      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: Text(tx('Vazgeç', 'Cancel'))),
+      FilledButton(onPressed: _busy || !_ready ? null : _submit, child: Text(tx('Aç', 'Unlock'))),
     ],
   );
 }
@@ -235,8 +241,10 @@ class _NewPasswordDialogState extends State<NewPasswordDialog> {
 
   Future<void> _submit() async {
     if (_busy) return;
-    if (_first.text.length < 4) return setState(() => _error = 'En az 4 karakter yazın');
-    if (_first.text != _second.text) return setState(() => _error = 'İki parola aynı değil');
+    if (_first.text.length < 4)
+      return setState(() => _error = tx('En az 4 karakter yazın', 'Enter at least 4 characters'));
+    if (_first.text != _second.text)
+      return setState(() => _error = tx('İki parola aynı değil', 'The passwords don\'t match'));
     setState(() => _busy = true);
     try {
       await widget.submit(_first.text);
@@ -253,7 +261,7 @@ class _NewPasswordDialogState extends State<NewPasswordDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Ebeveyn parolası'),
+    title: Text(tx('Ebeveyn parolası', 'Parent password')),
     scrollable: true,
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -268,7 +276,9 @@ class _NewPasswordDialogState extends State<NewPasswordDialog> {
             autocorrect: false,
             maxLength: 128,
             decoration: InputDecoration(
-              labelText: i == 0 ? 'Yeni parola' : 'Yeni parola (yeniden)',
+              labelText: i == 0
+                  ? tx('Yeni parola', 'New password')
+                  : tx('Yeni parola (yeniden)', 'New password (again)'),
               counterText: '',
               errorText: i == 1 ? _error : null,
               errorMaxLines: 4,
@@ -278,12 +288,17 @@ class _NewPasswordDialogState extends State<NewPasswordDialog> {
           ),
           const SizedBox(height: 12),
         ],
-        const Text('Unutursanız Güvenlik ağını kaldırıp yeniden kurmanız gerekir; kurallar silinir.'),
+        Text(
+          tx(
+            'Unutursanız Güvenlik ağını kaldırıp yeniden kurmanız gerekir; kurallar silinir.',
+            'If you forget it, you have to uninstall and reinstall Network Guard; the rules are deleted.',
+          ),
+        ),
       ],
     ),
     actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
-      FilledButton(onPressed: _busy ? null : _submit, child: const Text('Kaydet')),
+      TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: Text(tx('Vazgeç', 'Cancel'))),
+      FilledButton(onPressed: _busy ? null : _submit, child: Text(tx('Kaydet', 'Save'))),
     ],
   );
 }
@@ -297,7 +312,7 @@ Future<bool> guardConfirm(BuildContext context, {required String title, String? 
         content: body == null ? null : Text(body),
         scrollable: true,
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Vazgeç')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tx('Vazgeç', 'Cancel'))),
           FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(yes)),
         ],
       ),

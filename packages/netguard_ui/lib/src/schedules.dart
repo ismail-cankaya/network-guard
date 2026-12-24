@@ -6,8 +6,13 @@ import 'profiles.dart';
 import 'sites.dart';
 import 'texts.dart';
 import 'widgets.dart';
+import 'language.dart';
 
-const _actions = {'closed': 'Bütün siteler kapalı', 'block': 'Seçilen siteler kapalı', 'allow': 'Seçilen siteler açık'};
+Map<String, String> get _actions => {
+  'closed': tx('Bütün siteler kapalı', 'All sites blocked'),
+  'block': tx('Seçilen siteler kapalı', 'Selected sites blocked'),
+  'allow': tx('Seçilen siteler açık', 'Selected sites open'),
+};
 
 /// Haftalık saat kuralları.
 class SchedulesGroup extends StatelessWidget {
@@ -19,7 +24,7 @@ class SchedulesGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = controller.list!;
     return Group(
-      title: 'Saatler',
+      title: tx('Saatler', 'Hours'),
       children: [
         for (final s in list.schedules)
           GuardRow(
@@ -30,19 +35,19 @@ class SchedulesGroup extends StatelessWidget {
               if (s.name.isNotEmpty || s.action != 'closed')
                 s.action == 'closed'
                     ? _actions['closed']!
-                    : '${s.name.isEmpty ? '' : '${sitesText(list, s.sites)} '}${s.action == 'block' ? 'kapalı' : 'açık'}',
+                    : '${s.name.isEmpty ? '' : '${sitesText(list, s.sites)} '}${s.action == 'block' ? tx('kapalı', 'blocked') : tx('açık', 'open')}',
               if (s.profile.isNotEmpty) profileName(list, s.profile),
             ].join(' · '),
             onTap: () => _open(context, s),
           ),
-        GuardRow(icon: Icons.add, title: 'Saat ekle', onTap: () => _open(context, null)),
+        GuardRow(icon: Icons.add, title: tx('Saat ekle', 'Add hours'), onTap: () => _open(context, null)),
       ],
     );
   }
 
   Future<void> _open(BuildContext context, GuardSchedule? s) => pushGuardPage(
     context,
-    s == null ? 'Saat ekle' : 'Saat kuralı',
+    s == null ? tx('Saat ekle', 'Add hours') : tx('Saat kuralı', 'Hours rule'),
     ScheduleEditor(
       list: controller.list!,
       schedule: s,
@@ -104,11 +109,14 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
         TextField(
           controller: _name,
           maxLength: 40,
-          decoration: const InputDecoration(labelText: 'Ad (isteğe bağlı)', hintText: 'Uyku saati'),
+          decoration: InputDecoration(
+            labelText: tx('Ad (isteğe bağlı)', 'Name (optional)'),
+            hintText: tx('Uyku saati', 'Bedtime'),
+          ),
         ),
         const SizedBox(height: 12),
         Group(
-          title: 'Ne zaman',
+          title: tx('Ne zaman', 'When'),
           children: [
             Padding(
               padding: const EdgeInsets.all(12),
@@ -126,18 +134,20 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
               ),
             ),
             GuardRow(
-              title: 'Başlangıç',
+              title: tx('Başlangıç', 'Start'),
               end: TextButton(onPressed: () => _pick(_from, (v) => _from = v), child: Text(_from)),
             ),
             GuardRow(
-              title: 'Bitiş',
-              subtitle: _from == _to ? 'Bütün gün' : (_from.compareTo(_to) > 0 ? 'Ertesi gün biter' : null),
+              title: tx('Bitiş', 'End'),
+              subtitle: _from == _to
+                  ? tx('Bütün gün', 'All day')
+                  : (_from.compareTo(_to) > 0 ? tx('Ertesi gün biter', 'Ends the next day') : null),
               end: TextButton(onPressed: () => _pick(_to, (v) => _to = v), child: Text(_to)),
             ),
           ],
         ),
         Group(
-          title: 'Ne olsun',
+          title: tx('Ne olsun', 'What happens'),
           children: [
             RadioGroup<String>(
               groupValue: _action,
@@ -185,14 +195,14 @@ class WhoGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Group(
-    title: 'Kimin için',
+    title: tx('Kimin için', 'For whom'),
     children: [
       RadioGroup<String>(
         groupValue: value,
         onChanged: (v) => onChanged(v!),
         child: Column(
           children: [
-            const RadioListTile<String>(value: '', title: Text('Herkes')),
+            RadioListTile<String>(value: '', title: Text(tx('Herkes', 'Everyone'))),
             for (final p in list.profiles) RadioListTile<String>(value: p.id, title: Text(p.name)),
           ],
         ),
@@ -216,9 +226,9 @@ class EditorButtons extends StatelessWidget {
         TextButton(
           onPressed: onRemove,
           style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-          child: const Text('Sil'),
+          child: Text(tx('Sil', 'Delete')),
         ),
-      FilledButton(onPressed: onSave, child: const Text('Kaydet')),
+      FilledButton(onPressed: onSave, child: Text(tx('Kaydet', 'Save'))),
     ],
   );
 }

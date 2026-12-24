@@ -8,7 +8,7 @@
 Ekranlar kurallarla birlikte değişir, ama kullanıcı onları uzaktan kontrol uygulamasında görür. Uygulama çalışırken kod indiremez.
 
 ## Karar
-`packages/netguard_ui`. Uygulama paketi bu deponun belirli bir commit'inden alır ve derlerken içine koyar. Paket uygulamadan üç şey ister: isteği cihaza ileten `GuardLink`, varsa parmak izi (`GuardApprover`), renkler için `Theme`. Durum yönetimi `ChangeNotifier`'dır; uygulamanın kitaplığı dayatılmaz. Metinler Türkçedir ve pakettedir.
+`packages/netguard_ui`. Uygulama paketi bu deponun belirli bir commit'inden alır ve derlerken içine koyar. Paket uygulamadan üç şey ister: isteği cihaza ileten `GuardLink`, varsa parmak izi (`GuardApprover`), renkler için `Theme`. Durum yönetimi `ChangeNotifier`'dır; uygulamanın kitaplığı dayatılmaz. Metinler pakettedir; dil [ADR-0025](0025-screen-language.md).
 
 Ekran yalnız motorun `features` içinde saydığı bölümleri gösterir.
 

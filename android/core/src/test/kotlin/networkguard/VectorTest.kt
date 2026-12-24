@@ -14,9 +14,11 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -105,5 +107,32 @@ class VectorTest {
                 assertTrue(match(s["result"], got["result"]), "${s.str("name")}: $got")
             }
         }
+    }
+
+    /** Kendi uygulamasının kapısı; Go kapısıyla ortak örnekler. */
+    @Test
+    fun app(@TempDir dir: File) {
+        var at = Instant.parse("2026-01-05T09:00:00Z")
+        val e = Engine(dir, "0.0.0", "test", listOf("sites"), { at }, { ZoneOffset.UTC })
+        e.onRules = { e.setHealth(Health(true)) }
+        e.setHealth(Health(true))
+        val gate = Gate(e, dir, "Bu cihaz", { at }, iterations = 10)
+        for (s in cases("app.json", "steps")) {
+            at = at.plusSeconds(s["wait"]?.jsonPrimitive?.long ?: 0)
+            val line = s.getValue("request").toString()
+            val got = Json.parseToJsonElement(if (s.str("via") == "bridge") e.handle(line) else gate.handle(line)).jsonObject
+            val err = s["error"]?.jsonObject
+            if (err != null) {
+                val g = got["error"]?.jsonObject
+                assertEquals(err["code"] to err["data"], g?.get("code") to g?.get("data"), "${s.str("name")}: $got")
+            } else {
+                assertTrue(match(s["result"], got["result"]), "${s.str("name")}: $got")
+            }
+        }
+        val log = File(dir, "app-audit.jsonl").readText()
+        assertTrue("\"denied\"" in log && "1. liste, yasaklılar kapalı, 1 site" in log, log)
+        assertTrue("example.com" !in log && "1234" !in log, log)
+        File(dir, "app.json").writeText("{")
+        assertThrows(Exception::class.java) { Gate(e, dir, "Bu cihaz") }
     }
 }

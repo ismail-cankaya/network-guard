@@ -24,6 +24,9 @@ import kotlinx.serialization.json.longOrNull
 const val CONTRACT = 1
 const val MIN_CONTRACT = 1
 
+/** Kendi uygulamasının yönetici listesindeki kimliği; köprüden gelen istek bunu taşıyamaz (ADR-0023). */
+const val APP_ID = "app"
+
 /** Kuralların şu an gerçekten uygulanıp uygulanmadığı. */
 data class Health(val active: Boolean = false, val problem: String = "")
 
@@ -33,7 +36,7 @@ private data class Manager(val id: String, val name: String, val role: String, v
 private data class Device(val id: String, val name: String)
 private data class Person(val id: String, val name: String, val kid: Boolean)
 private data class Entry(val site: String, val reason: String, val count: Int, val at: Instant)
-private class From(val id: String, val local: Boolean, val proof: Boolean, val bridge: Boolean)
+private class From(val id: String, val local: Boolean, val proof: Boolean, val bridge: Boolean, val app: Boolean)
 
 /** Motorun Android'e bağlı olmayan durumu. Go karşılığı: internal/core. */
 class Engine(
@@ -171,8 +174,11 @@ class Engine(
 
     private fun changed() = emit("netguard.changed", JsonObject(emptyMap()))
 
-    /** Tek satırlık istek zarfını yanıtlar. */
-    fun handle(line: String): String {
+    /** Köprünün tek satırlık istek zarfını yanıtlar. */
+    fun handle(line: String): String = answer(line, false)
+
+    /** [app]: istek süreç içinden, [Gate]'ten geldi. */
+    internal fun answer(line: String, app: Boolean): String {
         val m = try {
             Json.parseToJsonElement(line) as? JsonObject
         } catch (_: SerializationException) {
@@ -183,7 +189,7 @@ class Engine(
             obj("v" to JsonPrimitive(CONTRACT), "id" to JsonPrimitive(id), key to v).toString()
         return try {
             if (m == null || m.str("method").isEmpty()) throw Refused("invalid", "mesaj çözülemedi")
-            reply("result", dispatch(m))
+            reply("result", dispatch(m, app))
         } catch (e: Refused) {
             reply("error", buildJsonObject {
                 put("code", JsonPrimitive(e.code))
@@ -196,7 +202,7 @@ class Engine(
         }
     }
 
-    private fun dispatch(m: JsonObject): JsonElement {
+    private fun dispatch(m: JsonObject, app: Boolean): JsonElement {
         val method = m.str("method")
         if (method == "netguard.hello") {
             return obj(
@@ -206,7 +212,10 @@ class Engine(
         }
         if (m.int("v") !in MIN_CONTRACT..CONTRACT) throw Refused("update_required", "sözleşme sürümü uyuşmuyor")
         val f = m["from"] as? JsonObject ?: JsonObject(emptyMap())
-        val from = From(f.str("id"), f.flag("local"), f.flag("proof"), f.flag("bridge"))
+        val from = From(f.str("id"), f.flag("local"), f.flag("proof"), f.flag("bridge"), app)
+        if (from.id == APP_ID && !app) {
+            throw Refused("forbidden", "bu kimlik Güvenlik ağının kendi uygulamasınındır")
+        }
         val p = m["params"] as? JsonObject ?: JsonObject(emptyMap())
         return when (method) {
             "netguard.devices" -> devices(from, p)
@@ -303,13 +312,19 @@ class Engine(
     }
 
     private fun manage(from: From, method: String, p: JsonObject): JsonElement {
-        if (!from.local) manager(from) else if (!from.proof) throw Refused("proof_required", "parola gerekli")
+        val claim = from.app && method == "netguard.managers.set" && synchronized(lock) { managers.isEmpty() }
+        if (!from.local && !claim) manager(from) else if (!from.proof) throw Refused("proof_required", "parola gerekli")
         val get = method == "netguard.managers.get"
         val id = p.str("id")
         val name = p.str("name")
         if (!get && !valid(id, name)) throw Refused("invalid", "id ve name gerekli")
         val role = p.str("role").ifEmpty { MANAGER }
         if (role != MANAGER && role != BACKUP) throw Refused("invalid", "role")
+        // Kendi uygulaması yönetirken görevi yalnız o bırakır: köprünün parolasını bilmek yetmez (ADR-0023).
+        if (from.local && !get && roleOf(APP_ID) == MANAGER) {
+            throw Refused("forbidden", "kuralları Güvenlik ağı uygulaması yönetiyor; önce oradan bırakılmalı")
+        }
+        if (id == APP_ID && !from.app) throw Refused("forbidden", "kendi uygulaması buradan seçilemez")
         // Yedek yalnız kendisi için karar verir: görevi devralır ya da yedeklikten çıkar.
         if (!from.local && !get && roleOf(from.id) == BACKUP && id != from.id) {
             throw Refused("forbidden", "yedek yönetici başkasını seçemez")
@@ -349,12 +364,14 @@ class Engine(
     private fun devices(from: From, p: JsonObject): JsonElement {
         if (!from.bridge) throw Refused("forbidden", "yalnız köprü")
         val list = (p["paired"] as? JsonArray)?.filterIsInstance<JsonObject>()?.map { Device(it.str("id"), it.str("name")) }
+            ?.filter { it.id != APP_ID }
             ?: throw Refused("invalid", "paired gerekli")
         val changed: Boolean
         val ids: List<String>
         synchronized(lock) {
             paired = list
             changed = saveManagers(managers.mapNotNull { m ->
+                if (m.id == APP_ID) return@mapNotNull m
                 val d = list.firstOrNull { it.id == m.id } ?: return@mapNotNull null
                 if (d.name.isNotEmpty() && valid(d.id, d.name)) m.copy(name = d.name) else m
             })

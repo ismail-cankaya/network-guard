@@ -4,6 +4,7 @@ library;
 
 export 'src/controller.dart';
 export 'src/domain.dart' show normalizeSite, isWideSuffix;
+export 'src/language.dart' show GuardLanguage, guardLanguage, tx;
 export 'src/link.dart';
 export 'src/model.dart';
 export 'src/setup.dart' show GuardInstaller, GuardSetup, GuardSetupResult;

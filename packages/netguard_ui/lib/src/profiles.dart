@@ -6,8 +6,10 @@ import 'schedules.dart';
 import 'sites.dart';
 import 'texts.dart';
 import 'widgets.dart';
+import 'language.dart';
 
-String profileName(GuardList list, String id) => list.profiles.where((p) => p.id == id).firstOrNull?.name ?? 'Profil';
+String profileName(GuardList list, String id) =>
+    list.profiles.where((p) => p.id == id).firstOrNull?.name ?? tx('Profil', 'Profile');
 
 /// Kişiye özel kurallar.
 class ProfilesGroup extends StatelessWidget {
@@ -20,9 +22,11 @@ class ProfilesGroup extends StatelessWidget {
     final list = controller.list!;
     String person(GuardProfile p) =>
         controller.people.where((x) => x.id == p.link).firstOrNull?.name ??
-        (p.link.isEmpty ? 'Kişi seçilmedi; kullanılmıyor' : 'Kişi cihazda bulunamadı');
+        (p.link.isEmpty
+            ? tx('Kişi seçilmedi; kullanılmıyor', 'No person chosen; not used')
+            : tx('Kişi cihazda bulunamadı', 'Person not found on the device'));
     return Group(
-      title: 'Profiller',
+      title: tx('Profiller', 'Profiles'),
       children: [
         for (final p in list.profiles)
           GuardRow(
@@ -31,14 +35,14 @@ class ProfilesGroup extends StatelessWidget {
             subtitle: [
               person(p),
               if (p.mode case final m?) modeTitles[m]!,
-              if (controller.profile == p.id) 'şu an kullanıyor',
+              if (controller.profile == p.id) tx('şu an kullanıyor', 'using it now'),
             ].join(' · '),
             onTap: () => _open(context, p),
           ),
         GuardRow(
           icon: Icons.person_add_alt,
-          title: 'Profil ekle',
-          subtitle: 'Bir kişi için ayrı kip ve siteler',
+          title: tx('Profil ekle', 'Add profile'),
+          subtitle: tx('Bir kişi için ayrı kip ve siteler', 'Separate mode and sites for one person'),
           onTap: () => _open(context, null),
         ),
       ],
@@ -47,7 +51,7 @@ class ProfilesGroup extends StatelessWidget {
 
   Future<void> _open(BuildContext context, GuardProfile? p) => pushGuardPage(
     context,
-    p == null ? 'Profil ekle' : p.name,
+    p == null ? tx('Profil ekle', 'Add profile') : p.name,
     ProfileEditor(
       list: controller.list!,
       people: controller.people,
@@ -109,9 +113,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
   Future<void> _remove() async {
     if (!await guardConfirm(
           context,
-          title: '${widget.profile!.name} silinsin mi?',
-          body: 'Bu profilin saatleri ve süreli izinleri de silinir. Kişiye herkesin kuralları uygulanır.',
-          yes: 'Sil',
+          title: tx('${widget.profile!.name} silinsin mi?', 'Delete ${widget.profile!.name}?'),
+          body: tx(
+            'Bu profilin saatleri ve süreli izinleri de silinir. Kişiye herkesin kuralları uygulanır.',
+            'This profile\'s hours and timed passes are deleted too. Everyone\'s rules apply to the person.',
+          ),
+          yes: tx('Sil', 'Delete'),
         ) ||
         !mounted) {
       return;
@@ -137,25 +144,34 @@ class _ProfileEditorState extends State<ProfileEditor> {
             child: Wrap(
               spacing: 8,
               children: [
-                ActionChip(label: const Text('Çocuk'), onPressed: () => _template('Çocuk', GuardMode.allowlist)),
-                ActionChip(label: const Text('Yetişkin'), onPressed: () => _template('Yetişkin', GuardMode.free)),
+                ActionChip(
+                  label: Text(tx('Çocuk', 'Child')),
+                  onPressed: () => _template(tx('Çocuk', 'Child'), GuardMode.allowlist),
+                ),
+                ActionChip(
+                  label: Text(tx('Yetişkin', 'Adult')),
+                  onPressed: () => _template(tx('Yetişkin', 'Adult'), GuardMode.free),
+                ),
               ],
             ),
           ),
         TextField(
           controller: _name,
           maxLength: 40,
-          decoration: const InputDecoration(labelText: 'Profilin adı'),
+          decoration: InputDecoration(labelText: tx('Profilin adı', 'Profile name')),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
         Group(
-          title: 'Kişi',
+          title: tx('Kişi', 'Person'),
           children: [
             if (widget.people.isEmpty)
-              const GuardRow(
-                title: 'Cihazdaki kişiler bilinmiyor',
-                subtitle: 'Uzaktan Kontrol hizmeti çalışınca gelir.',
+              GuardRow(
+                title: tx('Cihazdaki kişiler bilinmiyor', 'The people on the device aren\'t known'),
+                subtitle: tx(
+                  'Uzaktan Kontrol hizmeti çalışınca gelir.',
+                  'They appear when the Remote Control service runs.',
+                ),
               ),
             RadioGroup<String>(
               groupValue: _link,
@@ -167,7 +183,11 @@ class _ProfileEditorState extends State<ProfileEditor> {
                       value: p.id,
                       enabled: _free(p),
                       title: Text(p.name),
-                      subtitle: Text(!_free(p) ? 'Başka bir profilde' : (p.kid ? 'Çocuk profili' : 'Hesap')),
+                      subtitle: Text(
+                        !_free(p)
+                            ? tx('Başka bir profilde', 'In another profile')
+                            : (p.kid ? tx('Çocuk profili', 'Child profile') : tx('Hesap', 'Account')),
+                      ),
                     ),
                 ],
               ),
@@ -175,14 +195,14 @@ class _ProfileEditorState extends State<ProfileEditor> {
           ],
         ),
         Group(
-          title: 'Kip',
+          title: tx('Kip', 'Mode'),
           children: [
             RadioGroup<GuardMode?>(
               groupValue: _mode,
               onChanged: (v) => setState(() => _mode = v),
               child: Column(
                 children: [
-                  const RadioListTile<GuardMode?>(value: null, title: Text('Cihazınki')),
+                  RadioListTile<GuardMode?>(value: null, title: Text(tx('Cihazınki', 'Same as the device'))),
                   for (final m in GuardMode.values) RadioListTile<GuardMode?>(value: m, title: Text(modeTitles[m]!)),
                 ],
               ),
@@ -194,7 +214,10 @@ class _ProfileEditorState extends State<ProfileEditor> {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
           child: Text(
-            'Bu kişinin siteleri, herkesin sitelerinden önce gelir. Cihaz “Serbest” ise profil de uygulanmaz.',
+            tx(
+              'Bu kişinin siteleri, herkesin sitelerinden önce gelir. Cihaz “Serbest” ise profil de uygulanmaz.',
+              'This person\'s sites come before everyone\'s sites. If the device is “Free”, the profile isn\'t applied either.',
+            ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted(context)),
           ),
         ),

@@ -22,6 +22,8 @@ Yerel kanaldan UTF-8 JSON, satır başına bir mesaj, en çok 1 MiB. Windows'ta 
 | `proof` | Köprü parolayı ya da parmak izini doğruladı |
 | `bridge` | Köprünün kendi isteği |
 
+`app` kimliği Güvenlik ağının kendi uygulamasınındır; köprüden gelirse `forbidden` döner. Uygulama yönetirken `local` istek görevi alamaz ve silemez ([ADR-0023](../docs/adr/0023-own-app.md)).
+
 Android'de aynı zarf Binder ile taşınır: `io.networkguard.engine.BRIDGE` hizmeti, tanıtıcı `io.networkguard.engine.Bridge`. İşlem 1: istek zarfı (UTF-8 baytlar) → yanıt zarfı. İşlem 2: olayların yollanacağı Binder; olaylar ona işlem 1 olarak tek yönlü gelir. Yalnız aynı anahtarla imzalı uygulama kullanabilir ([ADR-0021](../docs/adr/0021-android-bridge.md)).
 
 ## Sürüm
@@ -89,6 +91,7 @@ Olay: `netguard.changed` (durum, liste ya da yönetici değişti; içerik taşı
 | Dosya | Ne sınar |
 |---|---|
 | `messages.json` | Boş bir motora sırayla istekler ve yanıtları |
+| `app.json` | Kendi uygulamasının kapısı: `via` isteğin yolu, `wait` önceki adımdan geçen saniye |
 | `rules.json` | Liste, an, sorulan ad → karar |
 | `lists.json` | Listenin denetimi |
 | `domains.json` | Yazılan adres → alan adı |

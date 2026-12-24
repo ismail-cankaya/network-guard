@@ -6,6 +6,7 @@ import 'link.dart';
 import 'model.dart';
 import 'texts.dart';
 import 'widgets.dart';
+import 'language.dart';
 
 /// Son 24 saatte kapatılan siteler.
 class LogView extends StatefulWidget {
@@ -41,7 +42,9 @@ class _LogViewState extends State<LogView> {
   }
 
   Future<void> _clear() async {
-    if (!await guardConfirm(context, title: 'Kayıt silinsin mi?', yes: 'Sil') || !mounted) return;
+    if (!await guardConfirm(context, title: tx('Kayıt silinsin mi?', 'Delete the log?'), yes: tx('Sil', 'Delete')) ||
+        !mounted)
+      return;
     if (await guardTry(context, widget.controller.clearLog)) await _load();
   }
 
@@ -61,25 +64,29 @@ class _LogViewState extends State<LogView> {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
           child: Text(
-            'Yalnız kapatılan siteler, 24 saat. Bir program da arka planda sormuş olabilir; kayıt, kişinin siteyi açmak istediğini göstermez.',
+            tx(
+              'Yalnız kapatılan siteler, 24 saat. Bir program da arka planda sormuş olabilir; kayıt, kişinin siteyi açmak istediğini göstermez.',
+              'Blocked sites only, 24 hours. A program may also have asked in the background; an entry doesn\'t show that the person wanted to open the site.',
+            ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted(context)),
           ),
         ),
         Group(
           children: [
-            if (entries.isEmpty) const GuardRow(title: 'Son 24 saatte kapatılan site yok'),
+            if (entries.isEmpty)
+              GuardRow(title: tx('Son 24 saatte kapatılan site yok', 'No sites blocked in the last 24 hours')),
             for (final e in entries)
               GuardRow(
                 title: displaySite(e.site),
                 subtitle: [
                   ?reasonTexts[e.reason],
                   agoText(e.at, now),
-                  if (e.count > 1) '${e.count} deneme',
+                  if (e.count > 1) tx('${e.count} deneme', '${e.count} attempts'),
                 ].join(' · '),
                 end: e.reason == 'allowlist'
                     ? TextButton(
                         onPressed: _allowed.contains(e.site) ? null : () => _allow(e.site),
-                        child: Text(_allowed.contains(e.site) ? 'İzinli' : 'İzin ver'),
+                        child: Text(_allowed.contains(e.site) ? tx('İzinli', 'Allowed') : tx('İzin ver', 'Allow')),
                       )
                     : null,
               ),
@@ -88,7 +95,7 @@ class _LogViewState extends State<LogView> {
         if (entries.isNotEmpty)
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(onPressed: _clear, child: const Text('Kaydı sil')),
+            child: TextButton(onPressed: _clear, child: Text(tx('Kaydı sil', 'Delete log'))),
           ),
       ],
     );

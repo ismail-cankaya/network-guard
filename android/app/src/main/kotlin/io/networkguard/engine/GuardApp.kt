@@ -22,12 +22,15 @@ import android.util.Log
 import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArraySet
 import networkguard.Engine
+import networkguard.Gate
 import networkguard.Health
 
 /** Motorun tek örneği ve VPN'in ne zaman açılıp kapanacağı. */
 class GuardApp : Application() {
     lateinit var engine: Engine
         private set
+    /** Kendi uygulamasının kapısı; kayıt bozuksa açılmaz (parola yeniden sorulmadan konamasın). */
+    val gate: Gate by lazy { Gate(engine, filesDir, getString(R.string.gate_name)) }
     val listeners = CopyOnWriteArraySet<(String) -> Unit>()
 
     private val main = Handler(Looper.getMainLooper())

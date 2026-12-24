@@ -8,6 +8,7 @@ import 'link.dart';
 import 'model.dart';
 import 'texts.dart';
 import 'widgets.dart';
+import 'language.dart';
 
 /// Ortak kurallar: seçilen cihazlardan birinde yapılan değişiklik ötekilere de gider. Seçim yalnız
 /// bu telefonda durur.
@@ -102,7 +103,7 @@ class SharedGroup extends StatelessWidget {
       final others = share.peers.others;
       final names = {for (final p in others) p.id: p.name};
       return Group(
-        title: 'Ortak kurallar',
+        title: tx('Ortak kurallar', 'Shared rules'),
         children: [
           for (final MapEntry(key: id, value: c) in share.members.entries)
             GuardRow(
@@ -111,10 +112,11 @@ class SharedGroup extends StatelessWidget {
               subtitle: _state(c),
               end: Wrap(
                 children: [
-                  if (c.waiting && _reachable(c)) TextButton(onPressed: () => unlock(c), child: const Text('Gönder')),
+                  if (c.waiting && _reachable(c))
+                    TextButton(onPressed: () => unlock(c), child: Text(tx('Gönder', 'Send'))),
                   IconButton(
                     icon: const Icon(Icons.close),
-                    tooltip: '${names[id]}: ayır',
+                    tooltip: tx('${names[id]}: ayır', '${names[id]}: separate'),
                     onPressed: () => _remove(context, id, names[id] ?? id),
                   ),
                 ],
@@ -123,8 +125,11 @@ class SharedGroup extends StatelessWidget {
           if (others.any((p) => !share.members.containsKey(p.id)))
             GuardRow(
               icon: Icons.add,
-              title: 'Aynı kuralları alacak cihaz ekle',
-              subtitle: 'Buradaki değişiklikler ona da gider; profiller her cihazda ayrıdır',
+              title: tx('Aynı kuralları alacak cihaz ekle', 'Add a device that gets the same rules'),
+              subtitle: tx(
+                'Buradaki değişiklikler ona da gider; profiller her cihazda ayrıdır',
+                'Changes made here also go to it; profiles are separate on each device',
+              ),
               onTap: () => _add(context),
             ),
         ],
@@ -136,15 +141,21 @@ class SharedGroup extends StatelessWidget {
 
   static String _state(GuardController c) {
     final s = c.status;
-    if (s != null && s.state == 'absent') return 'Güvenlik ağı kurulu değil';
-    if (s != null && s.ready && !s.manager) return 'Bu telefon orada yönetici değil';
-    if (c.rejected case final e?) return 'Son değişiklik yapılamadı: ${e.message}';
+    if (s != null && s.state == 'absent') return tx('Güvenlik ağı kurulu değil', 'Network Guard isn\'t installed');
+    if (s != null && s.ready && !s.manager)
+      return tx('Bu telefon orada yönetici değil', 'This phone isn\'t the manager there');
+    if (c.rejected case final e?)
+      return tx('Son değişiklik yapılamadı: ${e.message}', 'The last change couldn\'t be made: ${e.message}');
     if (c.waiting) {
-      return '${c.waitingCount} değişiklik bekliyor${_reachable(c) ? '; göndermek için onay gerekir' : ''}';
+      return tx(
+        '${c.waitingCount} değişiklik bekliyor${_reachable(c) ? '; göndermek için onay gerekir' : ''}',
+        '${c.waitingCount} changes waiting${_reachable(c) ? '; approval is needed to send them' : ''}',
+      );
     }
-    if (c.error != null) return 'Cihaza ulaşılamıyor; değişiklikler bekletilir';
-    if (s == null) return 'Bağlanıyor…';
-    return c.list == null ? 'Bekleyen değişiklik yok' : deliveryTitles[c.delivery]!;
+    if (c.error != null)
+      return tx('Cihaza ulaşılamıyor; değişiklikler bekletilir', 'Can\'t reach the device; changes are kept waiting');
+    if (s == null) return tx('Bağlanıyor…', 'Connecting…');
+    return c.list == null ? tx('Bekleyen değişiklik yok', 'No waiting changes') : deliveryTitles[c.delivery]!;
   }
 
   Future<void> _add(BuildContext context) async {
@@ -153,7 +164,7 @@ class SharedGroup extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, set) => AlertDialog(
-          title: const Text('Hangi cihaz?'),
+          title: Text(tx('Hangi cihaz?', 'Which device?')),
           scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -162,8 +173,8 @@ class SharedGroup extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 value: current,
                 onChanged: (v) => set(() => current = v!),
-                title: const Text('Bugünkü kuralları da gönder'),
-                subtitle: const Text('Kip, siteler, saatler ve önlemler'),
+                title: Text(tx('Bugünkü kuralları da gönder', 'Send the current rules too')),
+                subtitle: Text(tx('Kip, siteler, saatler ve önlemler', 'Mode, sites, hours and protection')),
               ),
               for (final p in share.peers.others)
                 if (!share.members.containsKey(p.id))
@@ -175,7 +186,7 @@ class SharedGroup extends StatelessWidget {
                   ),
             ],
           ),
-          actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç'))],
+          actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tx('Vazgeç', 'Cancel')))],
         ),
       ),
     );
@@ -185,9 +196,12 @@ class SharedGroup extends StatelessWidget {
   Future<void> _remove(BuildContext context, String id, String name) async {
     if (await guardConfirm(
       context,
-      title: '$name ayrılsın mı?',
-      body: 'Oradaki kurallar kalır; bundan sonraki değişiklikler gitmez, bekleyenler silinir.',
-      yes: 'Ayır',
+      title: tx('$name ayrılsın mı?', 'Separate $name?'),
+      body: tx(
+        'Oradaki kurallar kalır; bundan sonraki değişiklikler gitmez, bekleyenler silinir.',
+        'The rules there stay; later changes aren\'t sent and waiting ones are deleted.',
+      ),
+      yes: tx('Ayır', 'Separate'),
     )) {
       await share.remove(id);
     }

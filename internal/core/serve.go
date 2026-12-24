@@ -11,7 +11,10 @@ import (
 )
 
 // Serve bir köprü bağlantısını yanıtlar: satır başına bir JSON zarfı. Bağlantı kapanınca döner.
-func (e *Engine) Serve(ctx context.Context, c io.ReadWriteCloser) {
+func (e *Engine) Serve(ctx context.Context, c io.ReadWriteCloser) { e.ServeWith(ctx, c, e.Handle) }
+
+// ServeWith istekleri handle ile yanıtlar; olaylar yine motordandır.
+func (e *Engine) ServeWith(ctx context.Context, c io.ReadWriteCloser, handle func(contract.Message) contract.Message) {
 	defer c.Close()
 	defer context.AfterFunc(ctx, func() { c.Close() })()
 	var mu sync.Mutex
@@ -53,6 +56,6 @@ func (e *Engine) Serve(ctx context.Context, c io.ReadWriteCloser) {
 			send(contract.Message{V: contract.Version, ID: m.ID, Error: fail(contract.CodeInvalid, "mesaj çözülemedi")})
 			continue
 		}
-		send(e.Handle(m))
+		send(handle(m))
 	}
 }

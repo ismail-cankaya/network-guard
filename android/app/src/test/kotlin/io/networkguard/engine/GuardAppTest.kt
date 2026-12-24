@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -144,5 +145,16 @@ class GuardAppTest {
         Robolectric.buildService(GuardVpnService::class.java).create().startCommand(0, 1)
         main.idleFor(Duration.ofSeconds(121))
         assertNull(started())
+    }
+
+    /** Kendi uygulaması ilk parolayla yönetici olur; kilitlenince kuralları göremez. */
+    @Test
+    fun ownAppManages() {
+        fun ask(method: String, params: String = "{}") = app.gate.handle("""{"v":1,"method":"$method","params":$params}""")
+        val r = ask("netguard.password", """{"password":"1234"}""")
+        assertTrue(r, "\"unlocked\":true" in r)
+        assertFalse("\"error\"" in ask("netguard.rules.get"))
+        app.gate.lock()
+        assertTrue("proof_required" in ask("netguard.rules.get"))
     }
 }

@@ -3,6 +3,8 @@ package win
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"os"
 	"runtime"
 	"unsafe"
@@ -11,19 +13,38 @@ import (
 
 	"networkguard/contract"
 	"networkguard/internal/core"
+	"networkguard/internal/gate"
 )
 
 const (
-	pipeSDDL      = "D:P(A;;GA;;;SY)"
+	engineSDDL = "D:P(A;;GA;;;SY)"
+	// Yükseltilmemiş süreçte Yöneticiler grubu yalnız reddetmeye yarar: bağlanmak yönetici onayı ister.
+	appSDDL       = "D:P(A;;GA;;;SY)(A;;GA;;;BA)"
 	pipeInstances = 4
 	pipeBuffer    = 64 << 10
 	rejectRemote  = 0x00000008 // PIPE_REJECT_REMOTE_CLIENTS
 )
 
-// ServePipe yerel kanalı açar. Yalnız SYSTEM bağlanabilir; ağdan gelen bağlantıyı Windows reddeder.
-// Aynı adla başka bir program daha önce kanal açtıysa hata döner.
-func ServePipe(ctx context.Context, e *core.Engine) error {
-	h, err := createPipe(windows.FILE_FLAG_FIRST_PIPE_INSTANCE)
+// pipe, bir yerel kanalın adı, izni ve bağlananı yanıtlayan işlevidir.
+type pipe struct {
+	name, sddl string
+	serve      func(context.Context, io.ReadWriteCloser)
+	log        *slog.Logger
+}
+
+// EnginePipe köprünün kanalıdır; yalnız SYSTEM bağlanabilir.
+func EnginePipe(e *core.Engine) pipe { return pipe{contract.Pipe, engineSDDL, e.Serve, e.Log()} }
+
+// AppPipe kendi uygulamasının kanalıdır; yönetici olarak açılmış süreçler bağlanabilir, parolayı
+// kapı sorar (ADR-0023).
+func AppPipe(g *gate.Gate, log *slog.Logger) pipe {
+	return pipe{contract.AppPipe, appSDDL, g.Serve, log}
+}
+
+// ServePipe yerel kanalı açar; ağdan gelen bağlantıyı Windows reddeder. Aynı adla başka bir program
+// daha önce kanal açtıysa hata döner.
+func ServePipe(ctx context.Context, p pipe) error {
+	h, err := p.create(windows.FILE_FLAG_FIRST_PIPE_INSTANCE)
 	if err != nil {
 		return err
 	}
@@ -34,13 +55,13 @@ func ServePipe(ctx context.Context, e *core.Engine) error {
 				if ctx.Err() != nil {
 					return
 				}
-				e.Log().Error("yerel kanal", "err", err)
+				p.log.Error("yerel kanal", "ad", p.name, "err", err)
 			} else {
-				go e.Serve(ctx, os.NewFile(uintptr(h), contract.Pipe))
+				go p.serve(ctx, os.NewFile(uintptr(h), p.name))
 			}
 			// Yenisi hemen açılır: ad boşta kalıp başkasının eline geçmez.
-			if h, err = createPipe(0); err != nil {
-				e.Log().Error("yerel kanal yeniden açılamadı", "err", err)
+			if h, err = p.create(0); err != nil {
+				p.log.Error("yerel kanal yeniden açılamadı", "ad", p.name, "err", err)
 				return
 			}
 		}
@@ -48,13 +69,13 @@ func ServePipe(ctx context.Context, e *core.Engine) error {
 	return nil
 }
 
-func createPipe(flags uint32) (windows.Handle, error) {
-	sd, err := windows.SecurityDescriptorFromString(pipeSDDL)
+func (p pipe) create(flags uint32) (windows.Handle, error) {
+	sd, err := windows.SecurityDescriptorFromString(p.sddl)
 	if err != nil {
 		return 0, err
 	}
 	sa := &windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
-	n, err := windows.UTF16PtrFromString(contract.Pipe)
+	n, err := windows.UTF16PtrFromString(p.name)
 	if err != nil {
 		return 0, err
 	}

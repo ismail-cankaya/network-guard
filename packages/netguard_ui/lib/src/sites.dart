@@ -5,6 +5,7 @@ import 'domain.dart';
 import 'model.dart';
 import 'presets.dart';
 import 'widgets.dart';
+import 'language.dart';
 
 String siteTitle(GuardSite s) => s.name.isEmpty ? displaySite(s.site) : s.name;
 
@@ -23,7 +24,12 @@ String sitesText(GuardList list, List<String> sites) {
       if (sites.contains(p.site)) ...p.withSites.map(displaySite),
   };
   final short = shown.where((n) => !extra.contains(n)).toList();
-  return short.length <= 3 ? short.join(', ') : '${short.take(2).join(', ')} ve ${short.length - 2} site daha';
+  return short.length <= 3
+      ? short.join(', ')
+      : tx(
+          '${short.take(2).join(', ')} ve ${short.length - 2} site daha',
+          '${short.take(2).join(', ')} and ${short.length - 2} more sites',
+        );
 }
 
 /// Tek türden siteler: ekleme ve çıkarma. [save] bütün listenin yeni hâlini değil, değişeni alır.
@@ -40,7 +46,7 @@ class SitesGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = sites.where((s) => s.block == block).toList();
     return Group(
-      title: block ? 'Yasaklı siteler' : 'İzinli siteler',
+      title: block ? tx('Yasaklı siteler', 'Blocked sites') : tx('İzinli siteler', 'Allowed sites'),
       children: [
         for (final s in mine)
           GuardRow(
@@ -48,12 +54,19 @@ class SitesGroup extends StatelessWidget {
             subtitle: s.name.isEmpty ? null : displaySite(s.site),
             end: IconButton(
               icon: const Icon(Icons.close),
-              tooltip: '${siteTitle(s)}: çıkar',
+              tooltip: tx('${siteTitle(s)}: çıkar', '${siteTitle(s)}: remove'),
               onPressed: () => _remove(context, s),
             ),
           ),
-        if (mine.isEmpty) GuardRow(title: block ? 'Yasaklı site yok' : 'İzinli site yok'),
-        GuardRow(icon: Icons.add, title: block ? 'Site ekle' : 'İzinli site ekle', onTap: () => _add(context)),
+        if (mine.isEmpty)
+          GuardRow(
+            title: block ? tx('Yasaklı site yok', 'No blocked sites') : tx('İzinli site yok', 'No allowed sites'),
+          ),
+        GuardRow(
+          icon: Icons.add,
+          title: block ? tx('Site ekle', 'Add site') : tx('İzinli site ekle', 'Add allowed site'),
+          onTap: () => _add(context),
+        ),
       ],
     );
   }
@@ -61,8 +74,10 @@ class SitesGroup extends StatelessWidget {
   Future<void> _remove(BuildContext context, GuardSite s) async {
     if (await guardConfirm(
       context,
-      title: block ? '${siteTitle(s)} yeniden açılsın mı?' : '${siteTitle(s)} artık izinli olmasın mı?',
-      yes: 'Listeden çıkar',
+      title: block
+          ? tx('${siteTitle(s)} yeniden açılsın mı?', 'Unblock ${siteTitle(s)}?')
+          : tx('${siteTitle(s)} artık izinli olmasın mı?', 'Stop allowing ${siteTitle(s)}?'),
+      yes: tx('Listeden çıkar', 'Remove from list'),
     )) {
       await onRemove(s);
     }
@@ -71,8 +86,10 @@ class SitesGroup extends StatelessWidget {
   Future<void> _add(BuildContext context) async {
     final picked = await showDialog<List<GuardSite>>(
       context: context,
-      builder: (_) =>
-          AddSiteDialog(title: block ? 'Site ekle' : 'İzinli site ekle', taken: {for (final s in sites) s.site}),
+      builder: (_) => AddSiteDialog(
+        title: block ? tx('Site ekle', 'Add site') : tx('İzinli site ekle', 'Add allowed site'),
+        taken: {for (final s in sites) s.site},
+      ),
     );
     if (picked != null && picked.isNotEmpty) {
       await onAdd([for (final s in picked) GuardSite(s.site, block: block, name: s.name, withSites: s.withSites)]);
@@ -116,14 +133,18 @@ class SitePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GuardRow(
     icon: Icons.public,
-    title: sites.isEmpty ? 'Site seçin' : sitesText(list, sites),
-    subtitle: 'Siteler',
+    title: sites.isEmpty ? tx('Site seçin', 'Choose sites') : sitesText(list, sites),
+    subtitle: tx('Siteler', 'Sites'),
     end: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (sites.isNotEmpty)
-          IconButton(icon: const Icon(Icons.close), tooltip: 'Siteleri temizle', onPressed: () => onChanged(const [])),
-        TextButton(onPressed: () => _add(context), child: const Text('Ekle')),
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: tx('Siteleri temizle', 'Clear sites'),
+            onPressed: () => onChanged(const []),
+          ),
+        TextButton(onPressed: () => _add(context), child: Text(tx('Ekle', 'Add'))),
       ],
     ),
   );
@@ -131,7 +152,7 @@ class SitePicker extends StatelessWidget {
   Future<void> _add(BuildContext context) async {
     final picked = await showDialog<List<GuardSite>>(
       context: context,
-      builder: (_) => AddSiteDialog(title: 'Site seç', taken: sites.toSet(), known: list.sites),
+      builder: (_) => AddSiteDialog(title: tx('Site seç', 'Choose a site'), taken: sites.toSet(), known: list.sites),
     );
     if (picked != null) {
       onChanged(
@@ -180,9 +201,9 @@ class _AddSiteDialogState extends State<AddSiteDialog> {
     final error = typed.isEmpty
         ? null
         : site == null
-        ? 'Site adresi yazın; örneğin ornek.com'
+        ? tx('Site adresi yazın; örneğin ornek.com', 'Enter a site address, for example example.com')
         : taken
-        ? 'Bu site zaten listede'
+        ? tx('Bu site zaten listede', 'This site is already in the list')
         : null;
     return AlertDialog(
       title: Text(widget.title),
@@ -197,11 +218,13 @@ class _AddSiteDialogState extends State<AddSiteDialog> {
             keyboardType: TextInputType.url,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: 'Site adresi',
+              labelText: tx('Site adresi', 'Site address'),
               hintText: 'ornek.com',
               errorText: error,
               errorMaxLines: 3,
-              helperText: site == null || error != null ? null : '${displaySite(site)} ve alt adresleri',
+              helperText: site == null || error != null
+                  ? null
+                  : tx('${displaySite(site)} ve alt adresleri', '${displaySite(site)} and its subaddresses'),
               helperMaxLines: 3,
             ),
             onChanged: (_) => setState(() {}),
@@ -210,7 +233,10 @@ class _AddSiteDialogState extends State<AddSiteDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Dikkat: ${displaySite(site)} ile biten bütün siteleri kapsar.',
+                tx(
+                  'Dikkat: ${displaySite(site)} ile biten bütün siteleri kapsar.',
+                  'Careful: this covers every site ending in ${displaySite(site)}.',
+                ),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
@@ -231,7 +257,7 @@ class _AddSiteDialogState extends State<AddSiteDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tx('Vazgeç', 'Cancel'))),
         FilledButton(
           onPressed: error != null || (site == null && _picked.isEmpty)
               ? null
@@ -240,7 +266,7 @@ class _AddSiteDialogState extends State<AddSiteDialog> {
                   if (site != null && !_picked.any((p) => p.site == site))
                     _choices.where((p) => p.site == site).firstOrNull ?? GuardSite(site),
                 ]),
-          child: const Text('Ekle'),
+          child: Text(tx('Ekle', 'Add')),
         ),
       ],
     );

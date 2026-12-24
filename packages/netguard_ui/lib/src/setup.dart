@@ -3,10 +3,18 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'widgets.dart';
+import 'language.dart';
 
 /// Motorun bu cihazdaki kurulumu.
 class GuardSetup {
-  const GuardSetup({required this.wanted, this.installed, this.running = false, this.percent, this.windows = false});
+  const GuardSetup({
+    required this.wanted,
+    this.installed,
+    this.running = false,
+    this.percent,
+    this.windows = false,
+    this.bundled = false,
+  });
 
   /// Uygulamanın kuracağı sürüm.
   final String wanted;
@@ -20,6 +28,9 @@ class GuardSetup {
   /// İndirme yüzdesi; inmiyorsa null.
   final int? percent;
   final bool windows;
+
+  /// Program uygulamanın yanında: indirilmez, uygulama zaten yönetici olarak açık.
+  final bool bundled;
 
   /// Kurulu sürüm eski. Daha yenisi olduğu gibi kalır.
   bool get outdated => installed != null && _older(installed!, wanted);
@@ -105,18 +116,43 @@ class _SetupCardState extends State<SetupCard> with WidgetsBindingObserver {
     final update = s.installed != null;
     if (!await guardConfirm(
       context,
-      title: update ? 'Güvenlik ağı güncellensin mi?' : 'Güvenlik ağı kurulsun mu?',
+      title: update
+          ? tx('Güvenlik ağı güncellensin mi?', 'Update Network Guard?')
+          : tx('Güvenlik ağı kurulsun mu?', 'Install Network Guard?'),
       body: [
-        'Sürüm ${s.wanted} GitHub\'dan indirilir, doğrulanır ve kurulur.',
-        if (s.windows)
-          'Windows yönetici onayı sorar.'
+        if (s.bundled)
+          tx('Sürüm ${s.wanted} kurulur.', 'Version ${s.wanted} is installed.')
         else
-          'Android önce bu uygulamaya yükleme izni, sonra kurma onayı sorabilir.',
+          tx(
+            'Sürüm ${s.wanted} GitHub\'dan indirilir, doğrulanır ve kurulur.',
+            'Version ${s.wanted} is downloaded from GitHub, verified and installed.',
+          ),
+        if (s.bundled)
+          ''
+        else if (s.windows)
+          tx('Windows yönetici onayı sorar.', 'Windows asks for administrator approval.')
+        else
+          tx(
+            'Android önce bu uygulamaya yükleme izni, sonra kurma onayı sorabilir.',
+            'Android may first ask you to let this app install apps, then to confirm the installation.',
+          ),
         if (!update && s.windows)
-          'İlk kez kurmadan önce bir geri yükleme noktası oluşturun: Başlat\'a "Geri yükleme noktası oluştur" yazın.',
-        update ? 'Kurallar kalır.' : 'Kurmak hiçbir siteyi kapatmaz; kuralları seçtiğiniz yönetici gönderir.',
-      ].join('\n\n'),
-      yes: update ? 'Güncelle' : 'Kur',
+          tx(
+            'İlk kez kurmadan önce bir geri yükleme noktası oluşturun: Başlat\'a "Geri yükleme noktası oluştur" yazın.',
+            'Before the first installation, create a restore point: type "Create a restore point" in Start.',
+          ),
+        update
+            ? tx('Kurallar kalır.', 'The rules stay.')
+            : tx(
+                s.bundled
+                    ? 'Kurmak hiçbir siteyi kapatmaz.'
+                    : 'Kurmak hiçbir siteyi kapatmaz; kuralları seçtiğiniz yönetici gönderir.',
+                s.bundled
+                    ? 'Installing doesn\'t block any site.'
+                    : 'Installing doesn\'t block any site; the manager you choose sends the rules.',
+              ),
+      ].where((x) => x.isNotEmpty).join('\n\n'),
+      yes: update ? tx('Güncelle', 'Update') : tx('Kur', 'Install'),
     )) {
       return;
     }
@@ -149,23 +185,37 @@ class _SetupCardState extends State<SetupCard> with WidgetsBindingObserver {
             liveRegion: true,
             child: GuardRow(
               icon: Icons.download_outlined,
-              title: 'Güvenlik ağı',
-              subtitle: s.percent != null ? 'İndiriliyor: %${s.percent}' : 'Kuruluyor…',
+              title: tx('Güvenlik ağı', 'Network Guard'),
+              subtitle: s.percent != null
+                  ? tx('İndiriliyor: %${s.percent}', 'Downloading: ${s.percent}%')
+                  : tx('Kuruluyor…', 'Installing…'),
             ),
           ),
           LinearProgressIndicator(value: s.percent == null ? null : s.percent! / 100),
         ] else
           GuardRow(
             icon: s.installed == null ? Icons.shield_outlined : Icons.system_update_alt,
-            title: s.installed == null ? 'Güvenlik ağı bu cihazda kurulu değil' : 'Yeni sürüm var: ${s.wanted}',
+            title: s.installed == null
+                ? tx('Güvenlik ağı bu cihazda kurulu değil', 'Network Guard isn\'t installed on this device')
+                : tx('Yeni sürüm var: ${s.wanted}', 'New version available: ${s.wanted}'),
             subtitle:
                 problem ??
                 (s.installed == null
-                    ? 'Seçilen siteleri bu cihazda kapatır. Yalnız denetlenecek cihaza kurun.'
-                    : 'Kurulu sürüm ${s.installed}. Güncellerken kurallar kalır.'),
+                    ? tx(
+                        'Seçilen siteleri bu cihazda kapatır. Yalnız denetlenecek cihaza kurun.',
+                        'Blocks selected sites on this device. Install it only on the device to be supervised.',
+                      )
+                    : tx(
+                        'Kurulu sürüm ${s.installed}. Güncellerken kurallar kalır.',
+                        'Installed version ${s.installed}. The rules stay when you update.',
+                      )),
             end: TextButton(
               onPressed: _install,
-              child: Text(problem != null ? 'Yeniden dene' : (s.installed == null ? 'Kur' : 'Güncelle')),
+              child: Text(
+                problem != null
+                    ? tx('Yeniden dene', 'Try again')
+                    : (s.installed == null ? tx('Kur', 'Install') : tx('Güncelle', 'Update')),
+              ),
             ),
           ),
       ],
@@ -174,13 +224,25 @@ class _SetupCardState extends State<SetupCard> with WidgetsBindingObserver {
 
   static String? _problem(GuardSetupResult? r) => switch (r) {
     null || GuardSetupResult.done => null,
-    GuardSetupResult.waiting => 'Android\'in penceresinde onaylayın.',
-    GuardSetupResult.cancelled => 'Onay verilmedi; bir şey değişmedi.',
-    GuardSetupResult.permission => 'Açılan ayarda bu uygulamaya yükleme izni verin, sonra yeniden deneyin.',
-    GuardSetupResult.offline => 'İndirilemedi. İnternet bağlantısını denetleyin.',
-    GuardSetupResult.missing => 'Bu sürüm indirme sayfasında bulunamadı.',
-    GuardSetupResult.untrusted => 'İnen dosya beklenen dosya değil; kurulmadı.',
-    GuardSetupResult.busy => 'Başka bir kurulum sürüyor.',
-    GuardSetupResult.failed => 'Kurulamadı.',
+    GuardSetupResult.waiting => tx('Android\'in penceresinde onaylayın.', 'Confirm in the Android window.'),
+    GuardSetupResult.cancelled => tx('Onay verilmedi; bir şey değişmedi.', 'Not approved; nothing changed.'),
+    GuardSetupResult.permission => tx(
+      'Açılan ayarda bu uygulamaya yükleme izni verin, sonra yeniden deneyin.',
+      'Allow this app to install apps in the settings that opened, then try again.',
+    ),
+    GuardSetupResult.offline => tx(
+      'İndirilemedi. İnternet bağlantısını denetleyin.',
+      'Couldn\'t download. Check the internet connection.',
+    ),
+    GuardSetupResult.missing => tx(
+      'Bu sürüm indirme sayfasında bulunamadı.',
+      'This version wasn\'t found on the download page.',
+    ),
+    GuardSetupResult.untrusted => tx(
+      'İnen dosya beklenen dosya değil; kurulmadı.',
+      'The downloaded file isn\'t the expected one; it wasn\'t installed.',
+    ),
+    GuardSetupResult.busy => tx('Başka bir kurulum sürüyor.', 'Another installation is in progress.'),
+    GuardSetupResult.failed => tx('Kurulamadı.', 'Couldn\'t install.'),
   };
 }

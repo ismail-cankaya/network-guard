@@ -77,12 +77,14 @@ void main() {
       ),
       false,
     ),
+    'english': (FakeLink(list: full, features: allFeatures), false),
     'manager': (FakeLink(list: list), false),
     'locked': (FakeLink(unlocked: false), false),
     'local': (FakeLink(manager: false), true),
   };
   for (final MapEntry(key: name, value: (link, local)) in pages.entries) {
     testWidgets(name, skip: skip, (t) async {
+      guardLanguage = name == 'english' ? GuardLanguage.en : GuardLanguage.tr;
       t.view
         ..physicalSize = const Size(412, 1500)
         ..devicePixelRatio = 1;

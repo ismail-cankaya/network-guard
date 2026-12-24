@@ -27,6 +27,9 @@ Zarf, metot adları, hata kodları; `vectors` ve `data` programın içine gömü
 - Dosyalar: `rules.json`, `managers.json`, `people.json`, `blocked.json`. Yazma geçici dosya ve yeniden adlandırmayla yapılır. Bozuk dosya `.bad` olur, motor boş listeyle açılır ve yönetici bunu görür.
 - `Engine.Serve`: köprü bağlantısı. Köprü okumazsa olaylar düşer, motor beklemez.
 
+### `internal/gate`
+Kendi uygulamasının kapısı: parola, deneme sınırı, kilit, `app-audit.jsonl`. İstekteki `from` atılır, yerine `app` kimliği yazılır. Her bağlantı ayrı oturumdur; bağlantı kapanınca kilitlenir.
+
 ### `internal/enforce`
 - Ağ değişince filtre yeniden kurulur, yedek yol yeni takılan kartı da çevirir (`Renew`).
 Yönlendirmenin sahibi. İşletim sistemine dokunan her şey `Options` ile verilir; sıralama ve geri alma sahte bir bilgisayarda denenir.
@@ -38,23 +41,28 @@ Yönlendirmenin sahibi. İşletim sistemine dokunan her şey `Options` ile veril
 - `nrpt_windows.go`: "bütün adlar bize" kuralı. `adapter_windows.go`: yedek yol ve `adapters.json` yedeği.
 - `filter_windows.go`: doğrudan DNS filtresi. `policies_windows.go`: tarayıcı ilkeleri ve `policies.json` yedeği. `net_windows.go`: olağan sunucular, ağ değişimi (2 sn birleştirilir).
 - `install_windows.go`: kurma, güncelleme, kaldırma; veri klasörünün izinleri. `run_windows.go`: hepsini birleştirir.
+- `pipe_windows.go`: köprünün ve uygulamanın kanalları. `app_windows.go`: uygulamanın satırlarını taşıyan `RelayApp`.
 - Kayıt defterine yazan testler yalnız `NETGUARD_SANDBOX` verilince çalışır.
 
 ### `cmd/netguard`
 Hizmetin kendisi ve komut satırı.
 
 ### `cmd/netguard-testengine`
-Motorun çekirdeği, sisteme dokunmadan, bir TCP adresinde. Köprünün ve ekranların testleri bunu kullanır.
+Motorun çekirdeği, sisteme dokunmadan, bir TCP adresinde. Köprünün ve ekranların testleri bunu kullanır; `--app` ile uygulamanın kapısı.
 
 ### `android/core`
-Go motorunun Kotlin karşılığı, Android'siz: `Rules.kt`, `Domain.kt` (`internal/rules`), `Engine.kt` (`internal/core`), `Dns.kt`, `Resolver.kt` (`internal/dns`). `Packets.kt` sanal ağ kartının paketlerini çözer ve yanıt paketini kurar.
+Go motorunun Kotlin karşılığı, Android'siz: `Rules.kt`, `Domain.kt` (`internal/rules`), `Engine.kt` (`internal/core`), `Gate.kt` (`internal/gate`), `Dns.kt`, `Resolver.kt` (`internal/dns`). `Packets.kt` sanal ağ kartının paketlerini çözer ve yanıt paketini kurar.
 
 ### `android/app`
 - `GuardApp.kt`: motorun tek örneği; `sync` VPN'i istenen duruma getirir, başka VPN'leri ve Özel DNS'i izler.
 - `GuardVpnService.kt`: kart, okuma ve 32 iş parçacıklı yanıtlama. Kural değişince kart yenilenir (DNS önbelleği boşalır).
-- `BridgeService.kt` köprü, `SetupActivity.kt` VPN izni.
+- `BridgeService.kt` köprü, `SetupActivity.kt` VPN izni, `MainActivity.kt` kendi uygulamasının ekranı.
+
+### `app`
+Kendi uygulaması. `line_link.dart` istekleri satıra çevirir ve hata metnini seçer; `windows_host.dart` `netguard.exe`'yi çalıştırır, `android_host.dart` `MainActivity`'ye yollar. `app.dart` ekran ve dil.
 
 ### `packages/netguard_ui`
+- `language.dart`: dil ve `tx`. `GuardController.own`: ekran kendi uygulamasında.
 - `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler).
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.
 - `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici, `shared.dart` ortak kurallar, `setup.dart` kurma ve güncelleme kartı.

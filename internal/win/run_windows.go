@@ -12,6 +12,7 @@ import (
 	"networkguard/internal/core"
 	"networkguard/internal/dns"
 	"networkguard/internal/enforce"
+	"networkguard/internal/gate"
 )
 
 // Engine hizmetin de deneme komutunun da çalıştırdığı motordur.
@@ -66,9 +67,12 @@ func (r *Engine) Run(ctx context.Context) error {
 		Log: log,
 	})
 	if r.Pipe {
-		if err := ServePipe(ctx, e); err != nil {
+		if err := ServePipe(ctx, EnginePipe(e)); err != nil {
 			restore()
 			return err
+		}
+		if err := serveApp(ctx, e, r.Options.Dir); err != nil { // kurallar uygulamasız da işler
+			log.Error("kendi uygulamasının kanalı açılamadı", "err", err)
 		}
 	}
 	saver := make(chan struct{})
@@ -76,6 +80,14 @@ func (r *Engine) Run(ctx context.Context) error {
 	enf.Run(ctx)
 	<-saver
 	return nil
+}
+
+func serveApp(ctx context.Context, e *core.Engine, dir string) error {
+	g, err := gate.Open(e, gate.Options{Dir: dir, Name: "Bu bilgisayardaki Güvenlik ağı uygulaması"})
+	if err != nil {
+		return err
+	}
+	return ServePipe(ctx, AppPipe(g, e.Log()))
 }
 
 // RunService hizmet olarak çalışır.

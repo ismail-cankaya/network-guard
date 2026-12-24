@@ -6,6 +6,7 @@ import 'link.dart';
 import 'model.dart';
 import 'profiles.dart';
 import 'texts.dart';
+import 'language.dart';
 
 String checkText(GuardList list, GuardCheck c) {
   String site(List<GuardSite> all) => all.any((s) => s.site == c.rule) ? displaySite(c.rule) : '';
@@ -16,21 +17,37 @@ String checkText(GuardList list, GuardCheck c) {
       : '${named.isEmpty ? '' : '$named: '}${daysText(schedule.days)}, ${hoursText(schedule.from, schedule.to)}';
   final owner = list.profiles.where((p) => site(p.sites).isNotEmpty && site(list.sites).isEmpty).firstOrNull;
   return switch ((c.reason, c.block)) {
-    ('system', _) => 'Açık: sistemin çalışması için gerekli bir adres, kapatılamaz.',
-    ('site', true) =>
+    ('system', _) => tx(
+      'Açık: sistemin çalışması için gerekli bir adres, kapatılamaz.',
+      'Open: the system needs this address to work, it can\'t be blocked.',
+    ),
+    ('site', true) => tx(
       'Kapalı: ${displaySite(c.rule)} yasaklı${owner == null ? '' : ' (${profileName(list, owner.id)})'}.',
-    ('site', false) =>
+      'Blocked: ${displaySite(c.rule)} is on the blocked list${owner == null ? '' : ' (${profileName(list, owner.id)})'}.',
+    ),
+    ('site', false) => tx(
       'Açık: ${displaySite(c.rule)} izinli${owner == null ? '' : ' (${profileName(list, owner.id)})'}.',
-    ('closed', _) => 'Kapalı: “Siteler kapalı” kipi seçili.',
-    ('allowlist', _) => 'Kapalı: “Yalnız izinliler” kipi seçili ve site izinli değil.',
-    ('schedule', true) => 'Kapalı: saat kuralı. $when',
-    ('schedule', false) => 'Açık: saat kuralı. $when',
-    ('dns', _) => 'Kapalı: şifreli DNS sunucusu; tarayıcılar bununla kuralları aşabilir.',
-    ('vpn', _) => 'Kapalı: VPN sağlayıcısı ya da vekil sitesi (Aşma önlemleri).',
-    ('pass', true) => 'Kapalı: süreli yasak var.',
-    ('pass', false) => 'Açık: süreli izin var.',
-    (_, true) => 'Kapalı.',
-    _ => 'Açık: hiçbir kural bu siteyi kapatmıyor.',
+      'Open: ${displaySite(c.rule)} is allowed${owner == null ? '' : ' (${profileName(list, owner.id)})'}.',
+    ),
+    ('closed', _) => tx('Kapalı: “Siteler kapalı” kipi seçili.', 'Blocked: “Sites off” mode is selected.'),
+    ('allowlist', _) => tx(
+      'Kapalı: “Yalnız izinliler” kipi seçili ve site izinli değil.',
+      'Blocked: “Allowed only” mode is selected and the site isn\'t allowed.',
+    ),
+    ('schedule', true) => tx('Kapalı: saat kuralı. $when', 'Blocked: hours rule. $when'),
+    ('schedule', false) => tx('Açık: saat kuralı. $when', 'Open: hours rule. $when'),
+    ('dns', _) => tx(
+      'Kapalı: şifreli DNS sunucusu; tarayıcılar bununla kuralları aşabilir.',
+      'Blocked: encrypted DNS server; browsers could use it to get around the rules.',
+    ),
+    ('vpn', _) => tx(
+      'Kapalı: VPN sağlayıcısı ya da vekil sitesi (Aşma önlemleri).',
+      'Blocked: VPN provider or proxy site (Bypass protection).',
+    ),
+    ('pass', true) => tx('Kapalı: süreli yasak var.', 'Blocked: there is a timed block.'),
+    ('pass', false) => tx('Açık: süreli izin var.', 'Open: there is a timed pass.'),
+    (_, true) => tx('Kapalı.', 'Blocked.'),
+    _ => tx('Açık: hiçbir kural bu siteyi kapatmıyor.', 'Open: no rule blocks this site.'),
   };
 }
 
@@ -55,7 +72,10 @@ class _CheckDialogState extends State<CheckDialog> {
 
   Future<void> _ask() async {
     final site = normalizeSite(_text.text);
-    if (site == null) return setState(() => _error = 'Site adresi yazın; örneğin ornek.com');
+    if (site == null)
+      return setState(
+        () => _error = tx('Site adresi yazın; örneğin ornek.com', 'Enter a site address, for example example.com'),
+      );
     try {
       final c = await widget.controller.check(site);
       final list = widget.controller.list;
@@ -67,7 +87,7 @@ class _CheckDialogState extends State<CheckDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Site neden kapalı?'),
+    title: Text(tx('Site neden kapalı?', 'Why is a site blocked?')),
     scrollable: true,
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -78,7 +98,11 @@ class _CheckDialogState extends State<CheckDialog> {
           autofocus: true,
           autocorrect: false,
           keyboardType: TextInputType.url,
-          decoration: InputDecoration(labelText: 'Site adresi', errorText: _error, errorMaxLines: 3),
+          decoration: InputDecoration(
+            labelText: tx('Site adresi', 'Site address'),
+            errorText: _error,
+            errorMaxLines: 3,
+          ),
           onChanged: (_) => setState(() => _result = _error = null),
           onSubmitted: (_) => _ask(),
         ),
@@ -90,8 +114,8 @@ class _CheckDialogState extends State<CheckDialog> {
       ],
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Kapat')),
-      FilledButton(onPressed: _text.text.trim().isEmpty ? null : _ask, child: const Text('Bak')),
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tx('Kapat', 'Close'))),
+      FilledButton(onPressed: _text.text.trim().isEmpty ? null : _ask, child: Text(tx('Bak', 'Check'))),
     ],
   );
 }

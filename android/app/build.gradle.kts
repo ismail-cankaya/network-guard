@@ -2,6 +2,11 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+flutter {
+    source = "../../app"
 }
 
 // Uzaktan kontrol uygulamasıyla aynı anahtar: iki uygulama birbirini imzadan tanır (ADR-0021).
@@ -56,6 +61,7 @@ android {
             // Hata ayıklama anahtarına sessizce düşülmez: anahtar yoksa aşağıdaki denetim durdurur.
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

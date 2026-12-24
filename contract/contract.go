@@ -17,6 +17,13 @@ const (
 
 	// Pipe, Windows'taki yerel kanaldır; yalnız sistem hizmetleri açabilir.
 	Pipe = `\\.\pipe\netguard-engine`
+
+	// AppPipe, Güvenlik ağının kendi uygulamasının Windows'taki yerel kanalıdır; yalnız Yöneticiler
+	// açabilir ve arkasında parola denetimi vardır (ADR-0023).
+	AppPipe = `\\.\pipe\netguard-app`
+
+	// AppID, kendi uygulamasının yönetici listesindeki kimliğidir. Köprüden gelen istek bunu taşıyamaz.
+	AppID = "app"
 )
 
 // Vectors, iki tarafın sınandığı örnekler.
@@ -76,6 +83,8 @@ type From struct {
 	Proof bool `json:"proof,omitempty"`
 	// Bridge: köprünün kendi isteği (hello, devices).
 	Bridge bool `json:"bridge,omitempty"`
+	// App: istek motorun içinden, kendi uygulamasının kapısından geldi. Kanaldan okunmaz.
+	App bool `json:"-"`
 }
 
 // Error, protokol hatasıdır.

@@ -92,7 +92,7 @@ func TestPipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ServePipe(t.Context(), e); err != nil {
+	if err := ServePipe(t.Context(), EnginePipe(e)); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 { // ikinci bağlantı da kabul edilir
@@ -122,7 +122,7 @@ func TestPipe(t *testing.T) {
 	if windows.NewLazySystemDLL("ntdll.dll").NewProc("wine_get_version").Find() == nil {
 		t.Skip("Wine ilk örnek bayrağını denetlemiyor; gerçek Windows'ta denenmeli")
 	}
-	if err := ServePipe(t.Context(), e); err == nil {
+	if err := ServePipe(t.Context(), EnginePipe(e)); err == nil {
 		t.Error("aynı adla ikinci kanal açıldı")
 	}
 }

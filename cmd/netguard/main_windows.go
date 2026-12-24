@@ -27,7 +27,11 @@ const (
 	platform = "windows"
 	maxLog   = 1 << 20
 	logName  = "engine.log"
-	usage    = `Güvenlik ağı
+
+	// exitStopped (app): hizmet kurulu değil ya da kapalı.
+	exitStopped = 3
+
+	usage = `Güvenlik ağı
 
   netguard install              kurar ya da günceller, hizmeti başlatır
   netguard uninstall            kaldırır; kurallar da silinir, internet olağan hâline döner
@@ -35,6 +39,8 @@ const (
   netguard status               hizmetin ve yönlendirmenin durumu
   netguard try <site> [dakika]  kurmadan dener: siteyi süreyle kapatır, bitince her şeyi geri alır
   netguard version
+  netguard state                kurulu sürümü JSON olarak yazar (kendi uygulaması için)
+  netguard app                  kendi uygulamasını motora bağlar
 
 Kurma, kaldırma, deneme ve geri döndürme yönetici olarak açılmış pencere ister.
 `
@@ -66,6 +72,14 @@ func main() {
 		err = status()
 	case "try":
 		err = try(arg(2), arg(3))
+	case "state":
+		installed, running := win.Running()
+		s := map[string]any{"wanted": version, "installed": installed, "running": running, "version": win.InstalledVersion()}
+		err = json.NewEncoder(os.Stdout).Encode(s)
+	case "app":
+		if err = win.RelayApp(os.Stdin, os.Stdout); errors.Is(err, win.ErrStopped) {
+			os.Exit(exitStopped)
+		}
 	case "version":
 		fmt.Println(version)
 	default:

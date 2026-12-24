@@ -1,10 +1,10 @@
 # Güvenlik ağı
 
-[Uzaktan kontrol](https://github.com/ismail-cankaya/remote-control) uygulamasının ayrı indirilen eklentisi: bir cihazda seçilen siteleri kapatır. Her cihaz kendi internetini kendisi denetler, sürekli açık bir sunucu gerekmez. Kuralları eşli cihazlardan biri, **yönetici**, gönderir.
+Bir cihazda seçilen siteleri kapatır. [Uzaktan kontrol](https://github.com/ismail-cankaya/remote-control) uygulamasının ayrı indirilen eklentisidir; [kendi uygulamasıyla](docs/user-guide.md#tek-başına-kullanma) tek başına da kullanılır. Her cihaz kendi internetini kendisi denetler, sürekli açık bir sunucu gerekmez. Kuralları eşli cihazlardan biri, **yönetici**, gönderir.
 
 **[Kullanım kılavuzu](docs/user-guide.md)**
 
-> 1.0.1 gerçek cihazda henüz denenmedi: [elle denenecekler](docs/manual-tests.md).
+> 1.1.0 gerçek cihazda henüz denenmedi: [elle denenecekler](docs/manual-tests.md).
 
 ## Depoda ne var
 
@@ -14,6 +14,8 @@
 | `internal/rules` | Kural motoru: bir site açık mı, kapalı mı |
 | `internal/dns` | Bilgisayarın içindeki DNS yanıtlayıcı |
 | `internal/core` | Kuralların ve yönetici listesinin saklanması, isteklerin yanıtlanması |
+| `internal/gate` | Kendi uygulamasının parola denetimi |
+| `app` | Kendi uygulaması (Flutter): Windows ve Android |
 | `internal/enforce`, `internal/win`, `cmd/netguard` | Windows hizmeti: yönlendirme, filtre, [kurma ve kaldırma](docs/windows-setup.md) |
 | `android` | Android motoru: Go motorunun kurallarıyla aynı Kotlin çekirdek ve [ayrı APK](docs/android-setup.md) |
 | `packages/netguard_ui` | Yönetim ekranları (Flutter); uygulamaya sabit sürümle girer |
@@ -26,6 +28,7 @@
 go vet ./... && go test ./...
 GOOS=windows go vet ./...
 (cd packages/netguard_ui && flutter analyze && flutter test)
+(cd app && flutter analyze && flutter test)
 (cd android && gradle :core:test :app:assembleDebug)
 ```
 

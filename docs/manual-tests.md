@@ -99,3 +99,16 @@ Uzaktan kontrol 5.7.4 ile. Önce sürüm yayımlanmalı: [release.md](release.md
 - [ ] Windows: temiz kurulumda ve 1.0.0'ın üstüne kurulumda veri klasörü yalnız yöneticiye ve sisteme açık
 - [ ] Android: Serbest'e alıp hemen "Yasaklılar kapalı"ya dönme (art arda birkaç kez): VPN yeniden açılıyor
 - [ ] Android: başka bir VPN açıkken uygulama güncellenince o VPN açık kalıyor
+
+## 1.1 — Kendi uygulaması
+
+Bulutta sınanan: kapının iki dildeki hâli, ekranlar, Android derlemesi. **Windows uygulaması hiç derlenmedi.**
+
+- [ ] Windows: `scripts/release.sh` ile derleme; zip'i Program Files'a açma, yönetici onayı, simge ve başlık
+- [ ] Windows: motor kurulu değilken **Kur**; 1.0.1 kuruluyken **Güncelle**; kurallar kalıyor
+- [ ] Windows: ilk parola, site kapatma, pencereyi kapatıp açınca kilitli; beş yanlışta bekleme; hizmet durunca "çalışmıyor"
+- [ ] Windows: yönetici olmayan bir programın `netguard-app` kanalını açamaması
+- [ ] Android: simge ve temalı simge, ilk parola, VPN izni, site kapatma; arkaya alınca kilitleniyor, izin penceresinden dönünce kilitlenmiyor
+- [ ] Android: uygulama açıkken ve kapandıktan sonra bellek ve pil; APK boyutu
+- [ ] Telefonu Uzaktan Kontrol'den yönetici yapma, uygulamanın yalnız durumu göstermesi; **Bırak** ve yeniden üstlenme
+- [ ] İngilizceye geçiş; seçim yeniden açınca kalıyor

@@ -26,3 +26,6 @@ Dizin `index.sh` ile üretilir.
 | [0020](0020-android-engine.md) | Android motoru yalnız DNS'i alan yerel bir VPN'dir |
 | [0021](0021-android-bridge.md) | Android'de köprü, aynı imzayı isteyen bir Binder'dır |
 | [0022](0022-install-from-app.md) | Motor uygulamadan kurulur, dosya kurulmadan önce doğrulanır |
+| [0023](0023-own-app.md) | Güvenlik ağı kendi uygulamasıyla da yönetilir |
+| [0024](0024-app-shell.md) | Uygulama Flutter'dır; Windows'ta ayrı bir yerel kanaldan bağlanır |
+| [0025](0025-screen-language.md) | Ekranlar Türkçe ve İngilizcedir |

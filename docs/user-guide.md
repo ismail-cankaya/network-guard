@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-Güvenlik ağı, seçilen siteleri bir Windows bilgisayarda ya da Android telefonda kapatır. [Uzaktan Kontrol](https://github.com/ismail-cankaya/remote-control) uygulamasının içinden yönetilir.
+Güvenlik ağı, seçilen siteleri bir Windows bilgisayarda ya da Android telefonda kapatır. İki yoldan yönetilir: [Uzaktan Kontrol](https://github.com/ismail-cankaya/remote-control) uygulamasının içinden, başka bir cihazdan da; ya da [kendi uygulamasından](#tek-başına-kullanma), yalnız o cihazın başında.
 
 - **Denetlenen cihaz:** siteleri kapanan cihaz. Motor yalnız ona kurulur.
 - **Yönetici:** kuralları gönderen eşli cihaz, genellikle telefonunuz. Öteki eşli cihazlar kuralları göremez.
@@ -16,6 +16,18 @@ Güvenlik ağı, seçilen siteleri bir Windows bilgisayarda ya da Android telefo
 5. Yönetici cihazda denetlenen cihazın **Güvenlik ağı** bölümünü açın. Parola ya da parmak izi sorulur.
 
 Kurmak hiçbir siteyi kapatmaz.
+
+## Tek başına kullanma
+Uzaktan Kontrol gerekmez. Uygulama yalnız kurulu olduğu cihazı yönetir.
+
+1. [Windows'ta](windows-setup.md#3-kur) `network-guard.exe`'yi açın ve **Kur**'a basın; [Android'de](android-setup.md#kurma) uygulamayı kurup simgesinden açın ve VPN iznini verin.
+2. Ebeveyn parolası belirleyin. Uygulama böylece yönetici olur. Cihazı çocuğa vermeden önce yapın.
+3. Kuralları seçin. Pencere kapanınca, telefonda ekran arkaya geçince ya da 10 dakika kullanılmayınca kilitlenir.
+
+- **Uzaktan Kontrol'e geçme:** Uzaktan Kontrol'ü kurup telefonu eşleyin, sonra Güvenlik ağı uygulamasında **Yönetici** sayfasından o telefonu yönetici ya da yedek yapın. **Bırak** görevi boşaltır, kurallar kalır.
+- **Kuralları başka bir cihaz yönetiyorsa** uygulama yalnız durumu gösterir; parolası bir şey açmaz.
+- **Dil:** sağ üstteki dünya simgesi. Android'in izin penceresi ve bildirimleri Türkçedir.
+- Parmak izi yoktur, her açılışta parola sorulur.
 
 ## Kurallar
 
@@ -60,6 +72,7 @@ Kurmak hiçbir siteyi kapatmaz.
 | Site yanlışlıkla kapalı | **Site neden kapalı?** ile kuralı bulun |
 | İnternet hiç açılmıyor | [Windows](windows-setup.md#internet-açılmazsa), [Android](android-setup.md#internet-açılmazsa) |
 | Bilgisayarda parola unutuldu | Dijital dengenin ebeveyn parolası; [Uzaktan Kontrol kılavuzu](https://github.com/ismail-cankaya/remote-control/blob/release/5/docs/user-guide.md) |
+| Kendi uygulamasının parolası unutuldu | Motoru kaldırıp yeniden kurun; kurallar silinir |
 | Telefonda parola unutuldu | Motoru kaldırıp yeniden kurun; kurallar silinir, yöneticiye bildirim gider |
 
 ## Kaldırma
