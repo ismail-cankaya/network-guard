@@ -116,7 +116,7 @@ Future<void> pushGuardPage(BuildContext context, String title, Widget child, {Wi
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (bar != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: bar),
+                if (bar != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: bar),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
