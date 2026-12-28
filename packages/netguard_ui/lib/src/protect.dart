@@ -1,28 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'controller.dart';
+import 'frame.dart';
 import 'model.dart';
 import 'widgets.dart';
 import 'language.dart';
 
 /// Kuralları aşmaya karşı önlemler.
 class ProtectGroup extends StatelessWidget {
-  const ProtectGroup({super.key, required this.controller, required this.onRun});
-  final GuardController controller;
-  final Future<void> Function(Future<void> Function()) onRun;
+  const ProtectGroup({super.key, required this.ui});
+  final GuardUi ui;
 
   @override
   Widget build(BuildContext context) {
-    final p = controller.list!.protect;
+    final p = ui.c.list!.protect;
     Widget choice(String title, String subtitle, bool value, GuardProtect Function(bool) next) => SwitchListTile(
       title: Text(title),
       subtitle: Text(subtitle),
       value: value,
-      onChanged: (v) => onRun(() => controller.edit(GuardEdit.protect(next(v)))),
+      onChanged: (v) => ui.edit([GuardEdit.protect(next(v))]),
     );
-    final windows = controller.status!.platform == 'windows';
+    final windows = ui.c.status!.platform == 'windows';
     return Group(
-      title: tx('Aşma önlemleri', 'Bypass protection'),
+      title: tx('Kuralı aşmayı önle', 'Bypass protection'),
       children: [
         if (windows)
           choice(

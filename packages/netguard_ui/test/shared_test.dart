@@ -160,6 +160,7 @@ void main() {
     }
 
     Future<void> add(WidgetTester t, String name) async {
+      await openTab(t, 'Koruma ve yönetim');
       await tap(t, find.text('Aynı kuralları alacak cihaz ekle'));
       await tap(t, find.text(name));
     }
@@ -204,13 +205,19 @@ void main() {
       expect(sites(b), 'kendi.com x.com');
       expect((b.list['mode'], b.list['profiles']), ('list', null));
       expect([for (final s in b.list['schedules']! as List) (s as Map)['id']], ['s']);
-      await tap(t, find.text('Siteler kapalı'));
+      await backHome(t);
+      await openTab(t, 'Siteler');
+      await tap(t, find.text('Bütün siteler kapalı'));
       await tap(t, find.text('Kapat'));
       expect((a.list['mode'], b.list['mode']), ('closed', 'closed'));
 
       // Ayrılınca gitmez; seçim saklanır.
+      await backHome(t);
+      await openTab(t, 'Koruma ve yönetim');
       await tap(t, find.byTooltip('Cihaz b: ayır'));
       await tap(t, find.text('Ayır'));
+      await backHome(t);
+      await openTab(t, 'Siteler');
       await tap(t, find.text('Serbest'));
       expect((a.list['mode'], b.list['mode'], store.values.length), ('free', 'closed', 0));
     });
@@ -218,11 +225,17 @@ void main() {
     testWidgets('açılmamış cihazda bekler, onayla gider; sayfa yeniden açılınca hatırlanır', (t) async {
       await show(t);
       await add(t, 'Cihaz d');
+      await backHome(t);
+      await openTab(t, 'Siteler');
       await tap(t, find.text('Serbest'));
       expect((a.list['mode'], d.list['mode']), ('free', 'list'));
+      await backHome(t);
+      await openTab(t, 'Koruma ve yönetim');
       expect(find.textContaining('değişiklik bekliyor; göndermek için onay gerekir'), findsOneWidget);
 
+      await backHome(t);
       await show(t);
+      await openTab(t, 'Koruma ve yönetim');
       expect(find.text('Cihaz d'), findsOneWidget);
       expect(find.textContaining('değişiklik bekliyor'), findsOneWidget);
       await tap(t, find.text('Gönder'));

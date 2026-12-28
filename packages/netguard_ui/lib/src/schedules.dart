@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'controller.dart';
+import 'frame.dart';
 import 'model.dart';
 import 'profiles.dart';
 import 'sites.dart';
@@ -16,15 +16,14 @@ Map<String, String> get _actions => {
 
 /// Haftalık saat kuralları.
 class SchedulesGroup extends StatelessWidget {
-  const SchedulesGroup({super.key, required this.controller, required this.onRun});
-  final GuardController controller;
-  final Future<void> Function(Future<void> Function()) onRun;
+  const SchedulesGroup({super.key, required this.ui});
+  final GuardUi ui;
 
   @override
   Widget build(BuildContext context) {
-    final list = controller.list!;
+    final list = ui.c.list!;
     return Group(
-      title: tx('Saatler', 'Hours'),
+      title: tx('Haftalık saatler', 'Weekly hours'),
       children: [
         for (final s in list.schedules)
           GuardRow(
@@ -45,14 +44,14 @@ class SchedulesGroup extends StatelessWidget {
     );
   }
 
-  Future<void> _open(BuildContext context, GuardSchedule? s) => pushGuardPage(
+  Future<void> _open(BuildContext context, GuardSchedule? s) => ui.page(
     context,
     s == null ? tx('Saat ekle', 'Add hours') : tx('Saat kuralı', 'Hours rule'),
     ScheduleEditor(
-      list: controller.list!,
+      list: ui.c.list!,
       schedule: s,
-      onSave: (v) => onRun(() => controller.edit(GuardEdit.schedule(v))),
-      onRemove: s == null ? null : () => onRun(() => controller.edit(GuardEdit.item('schedules', s.id, null))),
+      onSave: (v) => ui.edit([GuardEdit.schedule(v)]),
+      onRemove: s == null ? null : () => ui.edit([GuardEdit.item('schedules', s.id, null)]),
     ),
   );
 }

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'controller.dart';
+import 'frame.dart';
 import 'model.dart';
 import 'schedules.dart';
 import 'sites.dart';
@@ -13,20 +13,23 @@ String profileName(GuardList list, String id) =>
 
 /// Kişiye özel kurallar.
 class ProfilesGroup extends StatelessWidget {
-  const ProfilesGroup({super.key, required this.controller, required this.onRun});
-  final GuardController controller;
-  final Future<void> Function(Future<void> Function()) onRun;
+  const ProfilesGroup({super.key, required this.ui, required this.onEveryone});
+  final GuardUi ui;
+
+  /// Herkesin kurallarını açar.
+  final VoidCallback onEveryone;
 
   @override
   Widget build(BuildContext context) {
+    final controller = ui.c;
     final list = controller.list!;
     String person(GuardProfile p) =>
         controller.people.where((x) => x.id == p.link).firstOrNull?.name ??
         (p.link.isEmpty
             ? tx('Kişi seçilmedi; kullanılmıyor', 'No person chosen; not used')
             : tx('Kişi cihazda bulunamadı', 'Person not found on the device'));
-    return Group(
-      title: tx('Profiller', 'Profiles'),
+    final people = Group(
+      title: tx('Kuralı farklı olanlar', 'People with separate rules'),
       children: [
         for (final p in list.profiles)
           GuardRow(
@@ -41,23 +44,39 @@ class ProfilesGroup extends StatelessWidget {
           ),
         GuardRow(
           icon: Icons.person_add_alt,
-          title: tx('Profil ekle', 'Add profile'),
+          title: tx('Kişi ekle', 'Add person'),
           subtitle: tx('Bir kişi için ayrı kip ve siteler', 'Separate mode and sites for one person'),
           onTap: () => _open(context, null),
         ),
       ],
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        people,
+        Group(
+          children: [
+            GuardRow(
+              icon: Icons.group_outlined,
+              title: tx('Geri kalan herkes', 'Everyone else'),
+              subtitle: modeTitles[list.mode],
+              onTap: onEveryone,
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
-  Future<void> _open(BuildContext context, GuardProfile? p) => pushGuardPage(
+  Future<void> _open(BuildContext context, GuardProfile? p) => ui.page(
     context,
-    p == null ? tx('Profil ekle', 'Add profile') : p.name,
+    p == null ? tx('Kişi ekle', 'Add person') : p.name,
     ProfileEditor(
-      list: controller.list!,
-      people: controller.people,
+      list: ui.c.list!,
+      people: ui.c.people,
       profile: p,
-      onSave: (v) => onRun(() => controller.edit(GuardEdit.profile(v))),
-      onRemove: p == null ? null : () => onRun(() => controller.editAll(removeProfile(controller.list!, p.id))),
+      onSave: (v) => ui.edit([GuardEdit.profile(v)]),
+      onRemove: p == null ? null : () => ui.edit(removeProfile(ui.c.list!, p.id)),
     ),
   );
 }

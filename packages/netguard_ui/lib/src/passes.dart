@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'controller.dart';
+import 'duration.dart';
+import 'frame.dart';
 import 'model.dart';
 import 'profiles.dart';
-import 'schedules.dart';
 import 'sites.dart';
 import 'texts.dart';
 import 'widgets.dart';
@@ -13,9 +13,8 @@ import 'language.dart';
 
 /// Süreli izin ve yasaklar; süresi dolan kendiliğinden kaybolur.
 class PassesGroup extends StatefulWidget {
-  const PassesGroup({super.key, required this.controller, required this.onRun});
-  final GuardController controller;
-  final Future<void> Function(Future<void> Function()) onRun;
+  const PassesGroup({super.key, required this.ui});
+  final GuardUi ui;
 
   @override
   State<PassesGroup> createState() => _PassesGroupState();
@@ -38,15 +37,14 @@ class _PassesGroupState extends State<PassesGroup> {
 
   @override
   Widget build(BuildContext context) {
-    final list = widget.controller.list!;
+    final list = widget.ui.c.list!;
     return Group(
-      title: tx('Süreli izin', 'Timed pass'),
+      title: tx('Süreli izin ve yasak', 'Timed passes and blocks'),
       children: [
         for (final p in list.passes(DateTime.now()))
           GuardRow(
             icon: p.allow ? Icons.lock_open : Icons.timer_outlined,
-            title:
-                '${p.sites.isEmpty ? tx('Bütün siteler', 'All sites') : sitesText(list, p.sites)} ${p.allow ? tx('açık', 'open') : tx('kapalı', 'blocked')}',
+            title: passText(list, p),
             subtitle: [
               if (p.until case final u?)
                 tx('Bitiş ${clockText(u.hour, u.minute)}', 'Ends ${clockText(u.hour, u.minute)}')
@@ -58,7 +56,7 @@ class _PassesGroupState extends State<PassesGroup> {
               if (p.profile.isNotEmpty) profileName(list, p.profile),
             ].join(' · '),
             end: TextButton(
-              onPressed: () => widget.onRun(() => widget.controller.edit(GuardEdit.item('passes', p.id, null))),
+              onPressed: () => widget.ui.edit([GuardEdit.item('passes', p.id, null)]),
               child: Text(tx('Bitir', 'End')),
             ),
           ),
@@ -66,105 +64,133 @@ class _PassesGroupState extends State<PassesGroup> {
           icon: Icons.more_time,
           title: tx('Süreli izin ya da yasak ver', 'Add a timed pass or block'),
           subtitle: tx('Süre dolunca eski kurallara döner', 'Goes back to the previous rules when time is up'),
-          onTap: () => pushGuardPage(
-            context,
-            tx('Süreli izin', 'Timed pass'),
-            PassEditor(list: list, onSave: (p) => widget.onRun(() => widget.controller.edit(GuardEdit.pass(p)))),
-          ),
+          onTap: () => givePass(context, widget.ui),
         ),
       ],
     );
   }
 }
 
-class PassEditor extends StatefulWidget {
-  const PassEditor({super.key, required this.list, required this.onSave});
-  final GuardList list;
-  final Future<void> Function(GuardPass p) onSave;
-
-  @override
-  State<PassEditor> createState() => _PassEditorState();
+/// Süreli izin ya da yasak seçtirip gönderir.
+Future<void> givePass(BuildContext context, GuardUi ui) async {
+  final p = await showGuardSheet<GuardPass>(
+    context,
+    title: tx('Süreli izin ver', 'Give a timed pass'),
+    subtitle: tx('Süre dolunca eski kurallara döner', 'Goes back to the previous rules when time is up'),
+    child: PassChoice(list: ui.c.list!),
+  );
+  if (p != null) await ui.edit([GuardEdit.pass(p)]);
 }
 
-class _PassEditorState extends State<PassEditor> {
-  bool _allow = true, _all = true;
-  int _minutes = 30;
-  List<String> _sites = const [];
-  String _profile = '';
+/// Ne olacağı, hangi siteler, kimin için; süreye dokununca [GuardPass] ile kapanır.
+class PassChoice extends StatefulWidget {
+  const PassChoice({super.key, required this.list});
+  final GuardList list;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Group(
-        title: tx('Ne olsun', 'What happens'),
-        children: [
-          RadioGroup<bool>(
-            groupValue: _allow,
-            onChanged: (v) => setState(() => _allow = v!),
-            child: Column(
-              children: [
-                RadioListTile<bool>(value: true, title: Text(tx('Açık olsun', 'Open'))),
-                RadioListTile<bool>(value: false, title: Text(tx('Kapalı olsun', 'Blocked'))),
-              ],
-            ),
-          ),
-        ],
-      ),
-      Group(
-        title: tx('Hangi siteler', 'Which sites'),
-        children: [
-          RadioGroup<bool>(
-            groupValue: _all,
-            onChanged: (v) => setState(() => _all = v!),
-            child: Column(
-              children: [
-                RadioListTile<bool>(value: true, title: Text(tx('Bütün siteler', 'All sites'))),
-                RadioListTile<bool>(value: false, title: Text(tx('Seçilen siteler', 'Selected sites'))),
-              ],
-            ),
-          ),
-          if (!_all) SitePicker(list: widget.list, sites: _sites, onChanged: (v) => setState(() => _sites = v)),
-        ],
-      ),
-      Group(
-        title: tx('Ne kadar', 'How long'),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final m in const [15, 30, 60, 120, 240])
-                  ChoiceChip(
-                    label: Text(minutesText(m)),
-                    selected: _minutes == m,
-                    onSelected: (_) => setState(() => _minutes = m),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      if (widget.list.profiles.isNotEmpty)
-        WhoGroup(list: widget.list, value: _profile, onChanged: (v) => setState(() => _profile = v)),
-      EditorButtons(
-        onSave: !_all && _sites.isEmpty
-            ? null
-            : () {
-                Navigator.of(context).pop();
-                widget.onSave(
-                  GuardPass(
-                    id: newGuardId(),
-                    allow: _allow,
-                    sites: _all ? const [] : _sites,
-                    profile: _profile,
-                    minutes: _minutes,
-                  ),
-                );
-              },
-      ),
-    ],
+  State<PassChoice> createState() => _PassChoiceState();
+}
+
+class _PassChoiceState extends State<PassChoice> {
+  bool _allow = true;
+
+  /// Listede olmayıp burada eklenen siteler.
+  final _added = <GuardSite>[];
+
+  /// Boşsa bütün siteler.
+  final _picked = <String>{};
+  String _profile = '';
+
+  List<GuardSite> get _choices => [...widget.list.sites, ..._added];
+
+  Future<void> _other() async {
+    final more = await showDialog<List<GuardSite>>(
+      context: context,
+      builder: (_) => AddSiteDialog(title: tx('Site seç', 'Choose a site'), taken: {for (final s in _choices) s.site}),
+    );
+    if (more == null || !mounted) return;
+    setState(() {
+      _added.addAll(more);
+      _picked.addAll(more.map((s) => s.site));
+    });
+  }
+
+  void _give(int minutes) => Navigator.of(context).pop(
+    GuardPass(
+      id: newGuardId(),
+      allow: _allow,
+      sites: {
+        for (final s in _choices)
+          if (_picked.contains(s.site)) ...[s.site, ...s.withSites],
+      }.toList(),
+      profile: _profile,
+      minutes: minutes,
+    ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      child: Semantics(
+        header: true,
+        child: Text(t, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: muted(context))),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<bool>(
+          segments: [
+            ButtonSegment(value: true, label: Text(tx('Açık olsun', 'Open'))),
+            ButtonSegment(value: false, label: Text(tx('Kapalı olsun', 'Blocked'))),
+          ],
+          selected: {_allow},
+          onSelectionChanged: (v) => setState(() => _allow = v.single),
+        ),
+        label(tx('Hangi site?', 'Which site?')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            FilterChip(
+              label: Text(tx('Bütün siteler', 'All sites')),
+              selected: _picked.isEmpty,
+              onSelected: (_) => setState(_picked.clear),
+            ),
+            for (final s in _choices)
+              FilterChip(
+                label: Text(siteTitle(s)),
+                selected: _picked.contains(s.site),
+                onSelected: (on) => setState(() => on ? _picked.add(s.site) : _picked.remove(s.site)),
+              ),
+            ActionChip(avatar: const Icon(Icons.add), label: Text(tx('Başka site', 'Another site')), onPressed: _other),
+          ],
+        ),
+        if (widget.list.profiles.isNotEmpty) ...[
+          label(tx('Kimin için?', 'For whom?')),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (id, name) in [
+                ('', tx('Herkes', 'Everyone')),
+                for (final p in widget.list.profiles) (p.id, p.name),
+              ])
+                ChoiceChip(
+                  label: Text(name),
+                  selected: _profile == id,
+                  onSelected: (_) => setState(() => _profile = id),
+                ),
+            ],
+          ),
+        ],
+        label(tx('Ne kadar?', 'How long?')),
+        DurationChoice(
+          onPicked: _give,
+          give: (time) => _allow ? tx('$time açık', 'Open for $time') : tx('$time kapalı', 'Blocked for $time'),
+        ),
+      ],
+    );
+  }
 }

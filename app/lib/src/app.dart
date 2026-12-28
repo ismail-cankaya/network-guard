@@ -70,7 +70,7 @@ class _GuardAppState extends State<GuardApp> {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
+                constraints: const BoxConstraints(maxWidth: 1100),
                 // Dil değişince bütün sayfa yeniden kurulur.
                 child: GuardView(
                   key: ValueKey(guardLanguage),

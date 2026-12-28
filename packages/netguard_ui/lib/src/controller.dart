@@ -70,6 +70,9 @@ class GuardController extends ChangeNotifier {
   GuardList? get list => _list?.next(_pending, _list!.seq);
   bool get waiting => _pending.isNotEmpty;
   int get waitingCount => _pending.length;
+
+  /// Gönderilmeyi bekleyenler ve ne zaman yapıldıkları.
+  List<(GuardEdit, DateTime)> get pending => [for (final e in _pending) (e, _since[e]!)];
   bool get unlocked => status?.unlocked ?? false;
   GuardHealth get health => _health ?? status?.health ?? const GuardHealth(false, null);
   GuardDelivery get delivery =>
@@ -191,6 +194,13 @@ class GuardController extends ChangeNotifier {
     _pending.clear();
     await _saved();
     _changed();
+  }
+
+  /// Bekleyen tek değişiklikten vazgeçer.
+  Future<void> drop(GuardEdit e) async {
+    if (_sending || !_pending.remove(e)) return;
+    _changed();
+    await _saved();
   }
 
   void _put(List<GuardEdit> edits, [DateTime? since]) {

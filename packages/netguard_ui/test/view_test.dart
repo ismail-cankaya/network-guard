@@ -92,7 +92,7 @@ void main() {
 
   testWidgets('parola sorulur, yanlışta neden yazar', (t) async {
     await show(t, FakeLink(unlocked: false));
-    expect(find.text('Yasaklı siteler'), findsNothing);
+    expect(find.text('Site yasakla'), findsNothing);
     await t.tap(find.text('Aç'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'yanlis');
@@ -104,7 +104,7 @@ void main() {
     await t.pump();
     await t.tap(find.text('Aç').last);
     await t.pumpAndSettle();
-    expect(find.text('Yasaklı siteler'), findsOneWidget);
+    expect(find.text('Site yasakla'), findsOneWidget);
   });
 
   testWidgets('ebeveyn parolası yoksa Windows yöneticisi sorulur', (t) async {
@@ -131,13 +131,13 @@ void main() {
     a.signature = 'imza';
     await t.tap(find.text('Aç'));
     await t.pumpAndSettle();
-    expect(find.text('Yasaklı siteler'), findsOneWidget);
+    expect(find.text('Site yasakla'), findsOneWidget);
   });
 
   testWidgets('hazır site ve yazılan adres eklenir', (t) async {
     final link = FakeLink();
     await show(t, link);
-    await t.tap(find.text('Site ekle'));
+    await t.tap(find.text('Site yasakla'));
     await t.pumpAndSettle();
     await t.tap(find.text('YouTube'));
     await t.enterText(find.byType(TextField), 'olmaz');
@@ -153,12 +153,14 @@ void main() {
     expect([for (final s in sites) s['site']], ['youtube.com', 'xn--rnek-4qa.com']);
     expect(sites.first['with'], contains('youtu.be'));
     expect(find.text('Uygulandı'), findsOneWidget);
+    expect(find.text('YouTube yasaklandı ve 1 değişiklik daha'), findsOneWidget);
+    await openTab(t, 'Siteler');
     expect(find.text('örnek.com'), findsOneWidget);
   });
 
   testWidgets('bütün uzantı için uyarır', (t) async {
     await show(t, FakeLink());
-    await t.tap(find.text('Site ekle'));
+    await t.tap(find.text('Site yasakla'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'com.tr');
     await t.pump();
@@ -176,6 +178,7 @@ void main() {
       },
     );
     await show(t, link);
+    await openTab(t, 'Siteler');
     await t.tap(find.byTooltip('YouTube: çıkar'));
     await t.pumpAndSettle();
     await t.tap(find.text('Listeden çıkar'));
@@ -187,13 +190,14 @@ void main() {
   testWidgets('kip değişir; siteler kapalı onay ister; bilinmeyen kip görünmez', (t) async {
     final link = FakeLink();
     await show(t, link);
+    await openTab(t, 'Siteler');
     expect(find.text('Yalnız izinliler'), findsNothing);
-    await t.tap(find.text('Siteler kapalı'));
+    await t.tap(find.text('Bütün siteler kapalı'));
     await t.pumpAndSettle();
     await t.tap(find.text('Vazgeç'));
     await t.pumpAndSettle();
     expect(link.list['mode'], 'list');
-    await t.tap(find.text('Siteler kapalı'));
+    await t.tap(find.text('Bütün siteler kapalı'));
     await t.pumpAndSettle();
     await t.tap(find.text('Kapat'));
     await t.pumpAndSettle();
@@ -207,10 +211,12 @@ void main() {
     final link = FakeLink();
     await show(t, link);
     link.fail = const GuardException(GuardException.offline, 'Cihaza ulaşılamıyor');
+    await openTab(t, 'Siteler');
     await t.tap(find.text('Serbest'));
     await t.pumpAndSettle();
     expect(find.text('Bekliyor'), findsOneWidget);
-    expect(find.text('Cihaza ulaşılamıyor'), findsOneWidget);
+    expect(find.text('Serbest, bekliyor. Cihaza ulaşılamıyor'), findsOneWidget);
+    await backHome(t);
     link
       ..fail = null
       ..health = {'active': false, 'problem': 'redirect'};
@@ -231,7 +237,9 @@ void main() {
       ],
     );
     await show(t, link);
-    await t.tap(find.text('Kapatılan siteler'));
+    expect(find.text('YouTube'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    await t.tap(find.text('Listeyi aç'));
     await t.pumpAndSettle();
     expect(find.text('Yasaklı site · az önce · 3 deneme'), findsOneWidget);
     await t.tap(find.text('Kaydı sil'));

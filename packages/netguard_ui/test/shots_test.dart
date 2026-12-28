@@ -74,6 +74,10 @@ void main() {
         people: [
           {'id': 'kid:1', 'name': 'Ali', 'kid': true},
         ],
+        log: [
+          for (final (site, n) in [('m.youtube.com', 14), ('tiktok.com', 9), ('oyun.com', 4), ('i.ytimg.com', 2)])
+            {'site': site, 'reason': 'allowlist', 'count': n, 'at': '2026-01-05T09:00:00Z'},
+        ],
       ),
       false,
     ),
@@ -86,7 +90,7 @@ void main() {
     testWidgets(name, skip: skip, (t) async {
       guardLanguage = name == 'english' ? GuardLanguage.en : GuardLanguage.tr;
       t.view
-        ..physicalSize = const Size(412, 1500)
+        ..physicalSize = const Size(412, 1150)
         ..devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final c = GuardController(link, local: local);
@@ -97,13 +101,32 @@ void main() {
           home: Scaffold(
             body: ListView(
               padding: const EdgeInsets.all(16),
-              children: [GuardView(controller: c)],
+              children: [GuardView(controller: c, name: 'Çalışma PC')],
             ),
           ),
         ),
       );
       await t.pumpAndSettle();
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('../build/shots/$name.png'));
+      Future<void> shot(String n) => expectLater(find.byType(MaterialApp), matchesGoldenFile('../build/shots/$n.png'));
+      await shot(name);
+      if (name != 'full') return;
+      for (final (title, n) in [
+        ('Siteler', 'sites'),
+        ('Zaman', 'time'),
+        ('Kişiler', 'people'),
+        ('Koruma ve yönetim', 'manage'),
+        ('Süreli izin ver', 'pass'),
+      ]) {
+        await openTab(t, title);
+        if (n == 'pass') await openTab(t, 'Özel süre');
+        await shot(n);
+        await backHome(t);
+      }
+      t.view.physicalSize = const Size(1000, 800);
+      await t.pumpAndSettle();
+      await shot('wide');
+      await openTab(t, 'Koruma ve yönetim');
+      await shot('wide_manage');
     });
   }
 }

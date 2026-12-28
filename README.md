@@ -4,7 +4,7 @@ Bir cihazda seçilen siteleri kapatır. [Uzaktan kontrol](https://github.com/ism
 
 **[Kullanım kılavuzu](docs/user-guide.md)**
 
-> 1.1.0 gerçek cihazda henüz denenmedi: [elle denenecekler](docs/manual-tests.md).
+> 1.2.0 gerçek cihazda henüz denenmedi: [elle denenecekler](docs/manual-tests.md).
 
 ## Depoda ne var
 

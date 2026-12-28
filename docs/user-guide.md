@@ -30,23 +30,24 @@ Uzaktan Kontrol gerekmez. Uygulama yalnız kurulu olduğu cihazı yönetir.
 - Parmak izi yoktur, her açılışta parola sorulur.
 
 ## Kurallar
+Kurallar beş başlıktadır: **Özet, Siteler, Zaman, Kişiler, Koruma ve yönetim**. Bilgisayarda sekmedir, telefonda ilk sayfadaki kutulardan açılır.
 
 | Kip | Ne yapar |
 |---|---|
 | Serbest | Hiçbir kural uygulanmaz |
 | Yasaklılar kapalı | Yalnız listedeki siteler kapalı |
 | Yalnız izinliler | Yalnız izin verilen siteler açık |
-| Siteler kapalı | Hepsi kapalı |
+| Bütün siteler kapalı | Hepsi kapalı |
 
-- **Site ekleme:** adresi yazın ya da hazır sitelerden seçin. Alt adresler de kapanır.
-- **Süreli izin:** bir siteyi ya da hepsini bir süre açar ya da kapatır, sonra eski kurallara döner. Süreli yasak, süreli izinden önce gelir.
-- **Saatler:** belirli günlerde ve saatlerde kendiliğinden kapatır, ör. uyku saati. Süreli izin saatten önce gelir. Cihazın saat dilimi değişirse saatler eskisine göre sürer ve uyarı görünür; yeni dilime geçmek için bir saat kuralını değiştirin.
-- **Profiller** (yalnız Windows): bir kişiye ayrı kip ve siteler. Uzaktan Kontrol'deki çocuk profiline de bağlanır.
-- **Aşma önlemleri:** tarayıcının kendi DNS'ini ve bilinen VPN sitelerini kapatır. Tarayıcıda "kuruluşunuz tarafından yönetiliyor" yazması bundandır.
-- **Site neden kapalı?** bir adresin şu anki durumunu ve nedenini söyler.
-- **Kapatılan siteler:** son 24 saat. Açılan siteler kaydedilmez.
+- **Site yasaklama:** Özet'te **Site yasakla** ya da Siteler başlığı. Adresi yazın ya da hazır sitelerden seçin. Alt adresler de kapanır.
+- **Süreli izin ver** (Özet ya da Zaman): bir siteyi ya da hepsini bir süre açar ya da kapatır, sonra eski kurallara döner. Süreye dokununca hemen başlar; 15 dakika, 30 dakika, 1 ya da 2 saat dışında bir süre için **Özel süre** (en çok 1 gün). Süreli yasak, süreli izinden önce gelir.
+- **Haftalık saatler** (Zaman): belirli günlerde ve saatlerde kendiliğinden kapatır, ör. uyku saati. Süreli izin saatten önce gelir. Cihazın saat dilimi değişirse saatler eskisine göre sürer ve uyarı görünür; yeni dilime geçmek için bir saat kuralını değiştirin.
+- **Kişiler** (yalnız Windows): bir kişiye ayrı kip ve siteler; ötekilere **Geri kalan herkes** kuralı uygulanır. Uzaktan Kontrol'deki çocuk profiline de bağlanır.
+- **Kuralı aşmayı önle** (Koruma ve yönetim): tarayıcının kendi DNS'ini ve bilinen VPN sitelerini kapatır. Tarayıcıda "kuruluşunuz tarafından yönetiliyor" yazması bundandır.
+- **Neden kapalı?** (Özet) bir adresin şu anki durumunu ve nedenini söyler.
+- **Engellenen denemeler** (Özet): son 24 saat, **Listeyi aç** ile hepsi. Açılan siteler kaydedilmez.
 
-**Bekliyor**: değişiklik cihaza gitmedi. **Gönderildi**: kaydedildi. **Uygulandı**: çalışıyor.
+**Bekliyor**: değişiklik cihaza gitmedi. **Gönderildi**: kaydedildi. **Uygulandı**: çalışıyor. Cihaz kapalıyken bekleyen değişiklikler tek tek yazar; **Vazgeç** gönderilmeden siler.
 
 ## Birden çok cihaz
 - **Ortak kurallar:** değişikliği seçtiğiniz öteki cihazlara da yollar. Kapalı cihazınki bekler; ulaşılınca onayınızla gider.
@@ -67,9 +68,9 @@ Uzaktan Kontrol gerekmez. Uygulama yalnız kurulu olduğu cihazı yönetir.
 | "Güvenlik ağı çalışmıyor" | İnternet açıktır, kurallar uygulanmaz. Cihazı yeniden başlatın |
 | "Özel DNS" uyarısı (telefon) | Ayarlar → Ağ → Özel DNS'i **Otomatik** yapın |
 | "VPN izni" uyarısı (telefon) | Güvenlik ağı sayfasında **İzin ver** |
-| Kur ya da Güncelle "İndirilemedi" diyor | Kip **Siteler kapalı** ya da **Yalnız izinliler** ise kısa bir süreli izin verin, yeniden deneyin |
+| Kur ya da Güncelle "İndirilemedi" diyor | Kip **Bütün siteler kapalı** ya da **Yalnız izinliler** ise kısa bir süreli izin verin, yeniden deneyin |
 | "Güncelle" yazıyor | Eski kurallar çalışır. Yazan tarafı güncelleyin |
-| Site yanlışlıkla kapalı | **Site neden kapalı?** ile kuralı bulun |
+| Site yanlışlıkla kapalı | **Neden kapalı?** ile kuralı bulun |
 | İnternet hiç açılmıyor | [Windows](windows-setup.md#internet-açılmazsa), [Android](android-setup.md#internet-açılmazsa) |
 | Bilgisayarda parola unutuldu | Dijital dengenin ebeveyn parolası; [Uzaktan Kontrol kılavuzu](https://github.com/ismail-cankaya/remote-control/blob/release/5/docs/user-guide.md) |
 | Kendi uygulamasının parolası unutuldu | Motoru kaldırıp yeniden kurun; kurallar silinir |

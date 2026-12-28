@@ -66,6 +66,7 @@ Kendi uygulaması. `line_link.dart` istekleri satıra çevirir ve hata metnini s
 - `language.dart`: dil ve `tx`. `GuardController.own`: ekran kendi uygulamasında.
 - `link.dart`: uygulamanın sağladıkları. `model.dart`: durum, liste, `GuardEdit`. `domain.dart`: adresi sadeleştirme (motorla aynı örnekler); `compose.dart` ayrık yazılmış harfleri birleştirir.
 - `controller.dart`: tek cihazın durumu; açma, okuma, değişiklikleri gönderme.
-- `view.dart` sayfa, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici, `shared.dart` ortak kurallar, `setup.dart` kurma ve güncelleme kartı.
+- `view.dart` sayfa ve başlıklar, `frame.dart` düzen (sekme, sütun, kutu, bekleyenler) ve grupların kullandığı `GuardUi`, `duration.dart` süre seçme, `sites.dart` site ekleme, `presets.dart` hazır siteler, `schedules.dart`, `passes.dart`, `profiles.dart` düzenleyiciler, `protect.dart` önlemler, `check.dart` "site neden kapalı", `log.dart` kayıt, `managers.dart` yönetici, `shared.dart` ortak kurallar, `setup.dart` kurma ve güncelleme kartı.
 - Bekleyenler `GuardStore`'da `pending.<cihaz>`, ortak cihazlar `shared` anahtarındadır.
-- Testler: `controller_test` gerçek motor çekirdeğine, `view_test` sahte bir cihaza karşı. `shots_test` ekran görüntüsü üretir.
+- Testler: `controller_test` gerçek motor çekirdeğine, `view_test` sahte bir cihaza karşı. `layout_test` başlıklara ve sürelere. `shots_test` ekran görüntüsü üretir.
+- Hangi ayar nerede: [1.2 ekranları](screens-1.2.md).

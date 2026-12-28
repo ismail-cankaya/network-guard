@@ -29,6 +29,7 @@ void main() {
         'mode': 'list',
         'sites': [
           {'site': 'youtube.com', 'action': 'block', 'name': 'YouTube'},
+          {'site': 'x.com', 'action': 'allow'},
         ],
         'schedules': [
           {
@@ -57,22 +58,24 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(turkish(t), isEmpty);
-    expect(find.text('Weekdays, 22:00–07:00 (next day)'), findsOneWidget);
-    for (final row in [
-      'Add hours',
-      'Add a timed pass or block',
-      'Add profile',
-      'Add site',
-      'Blocked visits',
-      'Manager',
-      'Audit log',
-      'Change parent password',
+    void pop() => t.state<NavigatorState>(find.byType(Navigator)).pop();
+    for (final (page, rows) in [
+      ('', ['Give a timed pass', 'Block a site', 'Open the list', 'Why blocked?']),
+      ('Sites', ['Add allowed site']),
+      ('Time', ['Add a timed pass or block', 'Add hours', 'Weekdays, 22:00–07:00 (next day)']),
+      ('People', ['Add person']),
+      ('Protection and management', ['Manager and backup', 'Audit log', 'Change parent password']),
     ]) {
-      await t.tap(find.text(row).first);
-      await t.pumpAndSettle();
-      expect(turkish(t), isEmpty, reason: row);
-      t.state<NavigatorState>(find.byType(Navigator)).pop();
-      await t.pumpAndSettle();
+      if (page.isNotEmpty) await openTab(t, page);
+      expect(turkish(t), isEmpty, reason: page);
+      for (final row in rows) {
+        await t.tap(find.text(row).last);
+        await t.pumpAndSettle();
+        expect(turkish(t), isEmpty, reason: '$page $row');
+        pop();
+        await t.pumpAndSettle();
+      }
+      if (page.isNotEmpty) await backHome(t);
     }
   });
 
@@ -92,6 +95,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    await openTab(t, 'Koruma ve yönetim');
     await t.tap(find.text('Kuralları bu cihaz gönderiyor'));
     await t.pumpAndSettle();
     await t.tap(find.text('Bırak'));

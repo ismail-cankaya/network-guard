@@ -40,20 +40,20 @@ void main() {
 
   testWidgets('eski motorda yeni bölümler görünmez', (t) async {
     await show(t, FakeLink());
-    for (final s in [
-      'Saatler',
-      'Süreli izin',
-      'Profiller',
-      'Yalnız izinliler',
-      'Site neden kapalı?',
-      'Aşma önlemleri',
-    ]) {
+    for (final s in ['Zaman', 'Süreli izin ver', 'Kişiler', 'Neden kapalı?']) {
       expect(find.text(s), findsNothing);
     }
+    await openTab(t, 'Siteler');
+    expect(find.text('Yalnız izinliler'), findsNothing);
+    await backHome(t);
+    await openTab(t, 'Koruma ve yönetim');
+    expect(find.text('Kuralı aşmayı önle'), findsNothing);
+    expect(find.text('Yönetici ve yedek'), findsOneWidget);
   });
 
   testWidgets('uyku saati eklenir, düzenlenir ve silinir', (t) async {
     final link = await show(t, FakeLink(features: allFeatures));
+    await openTab(t, 'Zaman');
     await tap(t, 'Saat ekle');
     await t.enterText(find.byType(TextField), 'Uyku');
     await tap(t, 'Cum');
@@ -83,10 +83,11 @@ void main() {
 
   testWidgets('süreli izin dakikayla gider, bitirilir', (t) async {
     final link = await show(t, FakeLink(features: allFeatures));
-    await tap(t, 'Süreli izin ya da yasak ver');
+    await tap(t, 'Süreli izin ver');
     await tap(t, '1 saat');
-    await tap(t, 'Kaydet');
     expect(only(link, 'passes')..remove('id'), {'action': 'allow', 'minutes': 60});
+    expect(find.text('Süreli kural: Bütün siteler açık'), findsOneWidget);
+    await openTab(t, 'Zaman');
     expect(find.text('Bütün siteler açık'), findsOneWidget);
     await tap(t, 'Bitir');
     expect(link.list['passes'], isEmpty);
@@ -107,12 +108,14 @@ void main() {
         },
       ),
     );
+    await openTab(t, 'Zaman');
     expect(find.text('Bitir'), findsNothing);
   });
 
   testWidgets('çocuk profili kişiye bağlanır; aynı kişi ikinci profile konmaz', (t) async {
     final link = await show(t, FakeLink(features: allFeatures, people: people));
-    await tap(t, 'Profil ekle');
+    await openTab(t, 'Kişiler');
+    await tap(t, 'Kişi ekle');
     await tap(t, 'Çocuk');
     await tap(t, 'Ali');
     await tap(t, 'İzinli site ekle');
@@ -129,7 +132,7 @@ void main() {
       ],
     });
     expect(find.text('Ali · Yalnız izinliler'), findsOneWidget);
-    await tap(t, 'Profil ekle');
+    await tap(t, 'Kişi ekle');
     expect(find.text('Başka bir profilde'), findsOneWidget);
   });
 
@@ -175,7 +178,7 @@ void main() {
         ],
       ),
     );
-    await tap(t, 'Kapatılan siteler');
+    await tap(t, 'Listeyi aç');
     expect(find.text('İzin ver'), findsOneWidget);
     await tap(t, 'İzin ver');
     expect(find.text('İzinli'), findsOneWidget);
@@ -206,7 +209,7 @@ void main() {
       ),
     );
     link.checked = {'site': 'x.com', 'block': true, 'reason': 'schedule', 'rule': 's'};
-    await tap(t, 'Site neden kapalı?');
+    await tap(t, 'Neden kapalı?');
     await t.enterText(find.byType(TextField), 'x.com');
     await t.pump();
     await tap(t, 'Bak');
@@ -215,6 +218,7 @@ void main() {
 
   testWidgets('aşma önlemleri', (t) async {
     final link = await show(t, FakeLink(features: allFeatures));
+    await openTab(t, 'Koruma ve yönetim');
     await tap(t, 'VPN ve vekil sitelerini kapat');
     expect(link.list['protect'], {'browsers': true, 'vpn': true});
     await tap(t, 'Tarayıcıların kendi DNS’ini kapat');

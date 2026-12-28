@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:netguard_ui/netguard_ui.dart';
 
 /// Ekran testlerinin cihazı: verilen durumu söyler, listeyi saklar.
@@ -155,4 +157,17 @@ class MemoryStore implements GuardStore {
   Future<String?> read(String key) async => values[key];
   @override
   Future<void> write(String key, String? value) async => value == null ? values.remove(key) : values[key] = value;
+}
+
+/// Telefonda başlığın sayfasını açar.
+Future<void> openTab(WidgetTester t, String title) async {
+  await t.ensureVisible(find.text(title).last);
+  await t.tap(find.text(title).last);
+  await t.pumpAndSettle();
+}
+
+/// Güvenlik ağının ilk sayfasına döner.
+Future<void> backHome(WidgetTester t) async {
+  t.state<NavigatorState>(find.byType(Navigator)).popUntil((r) => r.isFirst);
+  await t.pumpAndSettle();
 }

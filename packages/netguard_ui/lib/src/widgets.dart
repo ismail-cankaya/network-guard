@@ -106,25 +106,34 @@ class GuardRow extends StatelessWidget {
   }
 }
 
-/// Alt sayfa: başlık ve kaydırılan içerik.
-Future<void> pushGuardPage(BuildContext context, String title, Widget child) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            Align(
-              alignment: AlignmentDirectional.topStart,
-              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: child),
+/// Alt sayfa: başlık, varsa sabit cihaz çubuğu ve kaydırılan içerik.
+Future<void> pushGuardPage(BuildContext context, String title, Widget child, {Widget? bar}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (bar != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: bar),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: child),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
 
 /// Yazı kutusu denetleyicisini kendi ömrüyle yönetir.
 class SecretDialog extends StatefulWidget {

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'controller.dart';
+import 'frame.dart';
 import 'domain.dart';
 import 'model.dart';
 import 'presets.dart';
@@ -64,7 +64,7 @@ class SitesGroup extends StatelessWidget {
           ),
         GuardRow(
           icon: Icons.add,
-          title: block ? tx('Site ekle', 'Add site') : tx('İzinli site ekle', 'Add allowed site'),
+          title: block ? tx('Site yasakla', 'Block a site') : tx('İzinli site ekle', 'Add allowed site'),
           onTap: () => _add(context),
         ),
       ],
@@ -84,40 +84,48 @@ class SitesGroup extends StatelessWidget {
   }
 
   Future<void> _add(BuildContext context) async {
-    final picked = await showDialog<List<GuardSite>>(
-      context: context,
-      builder: (_) => AddSiteDialog(
-        title: block ? tx('Site ekle', 'Add site') : tx('İzinli site ekle', 'Add allowed site'),
-        taken: {for (final s in sites) s.site},
-      ),
-    );
-    if (picked != null && picked.isNotEmpty) {
-      await onAdd([for (final s in picked) GuardSite(s.site, block: block, name: s.name, withSites: s.withSites)]);
-    }
+    final added = await pickSites(context, block: block, taken: sites);
+    if (added.isNotEmpty) await onAdd(added);
   }
+}
+
+/// Yasaklanacak ya da izin verilecek siteleri seçtirir; vazgeçilirse boş.
+Future<List<GuardSite>> pickSites(BuildContext context, {required bool block, required List<GuardSite> taken}) async {
+  final picked = await showDialog<List<GuardSite>>(
+    context: context,
+    builder: (_) => AddSiteDialog(
+      title: block ? tx('Site yasakla', 'Block a site') : tx('İzinli site ekle', 'Add allowed site'),
+      taken: {for (final s in taken) s.site},
+    ),
+  );
+  return [
+    for (final s in picked ?? const <GuardSite>[])
+      GuardSite(s.site, block: block, name: s.name, withSites: s.withSites),
+  ];
 }
 
 /// Herkes için geçerli siteler.
 class SitesView extends StatelessWidget {
-  const SitesView({super.key, required this.controller, required this.onRun});
-  final GuardController controller;
-  final Future<void> Function(Future<void> Function()) onRun;
+  const SitesView({super.key, required this.ui});
+  final GuardUi ui;
 
   @override
   Widget build(BuildContext context) {
-    final list = controller.list!;
+    final list = ui.c.list!;
     Widget group(bool block) => SitesGroup(
       block: block,
       sites: list.sites,
-      onAdd: (added) => onRun(() => controller.editAll([for (final s in added) GuardEdit.site(s)])),
-      onRemove: (s) => onRun(() => controller.edit(GuardEdit.removeSite(s.site))),
+      onAdd: (added) => ui.edit([for (final s in added) GuardEdit.site(s)]),
+      onRemove: (s) => ui.edit([GuardEdit.removeSite(s.site)]),
     );
     final only = list.mode == GuardMode.allowlist;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (only || list.sites.any((s) => !s.block)) group(false),
+        // Seçili kipin kullandığı liste üstte durur; öteki yalnız doluysa.
+        if (only) group(false),
         if (!only || list.sites.any((s) => s.block)) group(true),
+        if (!only && list.sites.any((s) => !s.block)) group(false),
       ],
     );
   }

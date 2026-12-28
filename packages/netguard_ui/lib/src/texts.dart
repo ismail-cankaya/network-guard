@@ -1,22 +1,21 @@
 import 'controller.dart';
 import 'model.dart';
+import 'profiles.dart' show profileName;
+import 'sites.dart' show siteTitle, sitesText;
 import 'language.dart';
 
 Map<GuardMode, String> get modeTitles => {
   GuardMode.free: tx('Serbest', 'Free'),
   GuardMode.list: tx('Yasaklılar kapalı', 'Blocked list'),
   GuardMode.allowlist: tx('Yalnız izinliler', 'Allowed only'),
-  GuardMode.closed: tx('Siteler kapalı', 'Sites off'),
+  GuardMode.closed: tx('Bütün siteler kapalı', 'All sites blocked'),
 };
 
 Map<GuardMode, String> get modeHints => {
   GuardMode.free: tx('Bütün siteler açık; hiçbir kural uygulanmaz', 'All sites are open; no rule is applied'),
-  GuardMode.list: tx('Aşağıdaki siteler kapalı, ötekiler açık', 'The sites below are blocked, the others are open'),
-  GuardMode.allowlist: tx(
-    'Yalnız aşağıdaki siteler açık, ötekiler kapalı',
-    'Only the sites below are open, the others are blocked',
-  ),
-  GuardMode.closed: tx('Bütün siteler kapalı', 'All sites blocked'),
+  GuardMode.list: tx('Yasaklı siteler açılmaz, ötekiler açık', 'Blocked sites don\'t open, the others do'),
+  GuardMode.allowlist: tx('İzinli siteler açık, ötekiler kapalı', 'Allowed sites open, the others are blocked'),
+  GuardMode.closed: tx('İnternet sitelerine girilemez', 'No website can be opened'),
 };
 
 Map<GuardDelivery, String> get deliveryTitles => {
@@ -98,11 +97,57 @@ String auditText(GuardAudit e) {
   };
 }
 
+/// Süreli izin ya da yasağın satırı: "YouTube açık".
+String passText(GuardList? l, GuardPass p) {
+  final what = p.sites.isEmpty || l == null ? tx('Bütün siteler', 'All sites') : sitesText(l, p.sites);
+  return '$what ${p.allow ? tx('açık', 'open') : tx('kapalı', 'blocked')}';
+}
+
+/// Değişikliğin kısa anlatımı. [l], değişiklikten önceki liste; cihaza ulaşılamıyorsa null.
+String editText(GuardList? l, GuardEdit e) {
+  final v = e.value is Map ? (e.value! as Map).cast<String, Object?>() : null;
+  switch (e.field) {
+    case 'mode':
+      return modeTitles[GuardMode.of(e.value)]!;
+    case 'sites':
+      final old = l?.sites.where((s) => s.site == e.key).firstOrNull;
+      final name = siteTitle(v == null ? old ?? GuardSite(e.key!) : GuardSite.of(v));
+      if (v == null) return tx('$name listeden çıkarıldı', '$name removed from the list');
+      return v['action'] == 'allow' ? tx('$name izinli', '$name allowed') : tx('$name yasaklandı', '$name blocked');
+    case 'schedules':
+      final s = v == null ? l?.schedules.where((s) => s.id == e.key).firstOrNull : GuardSchedule.of(v);
+      final name = s == null || s.name.isEmpty ? tx('Saat kuralı', 'Hours rule') : s.name;
+      return v == null ? tx('$name silindi', '$name deleted') : tx('$name kaydedildi', '$name saved');
+    case 'passes':
+      if (v == null) return tx('Süreli kural bitirildi', 'Timed rule ended');
+      final p = GuardPass.of(v);
+      return '${passText(l, p)}, ${minutesText(p.minutes)}';
+    case 'profiles':
+      final name = v == null ? (l == null ? tx('Profil', 'Profile') : profileName(l, e.key!)) : '${v['name']}';
+      return v == null
+          ? tx('$name: ayrı kurallar silindi', '$name: separate rules deleted')
+          : tx('$name: kurallar kaydedildi', '$name: rules saved');
+    case 'protect':
+      return tx('Aşma önlemleri değişti', 'Bypass protection changed');
+  }
+  return tx('Değişiklik', 'Change');
+}
+
+/// Birlikte yapılan değişikliklerin anlatımı.
+String editsText(GuardList? l, List<GuardEdit> edits) {
+  // Profille birlikte silinen saatler ayrıca yazılmaz.
+  final main = edits.where((e) => e.field == 'profiles').firstOrNull;
+  if (main != null) return editText(l, main);
+  final first = editText(l, edits.first), more = edits.length - 1;
+  return more == 0 ? first : tx('$first ve $more değişiklik daha', '$first and $more more changes');
+}
+
 String agoText(DateTime at, DateTime now) {
   final d = now.difference(at);
   if (d.inMinutes < 1) return tx('az önce', 'just now');
   if (d.inHours < 1) return tx('${d.inMinutes} dakika önce', '${d.inMinutes} min ago');
-  return tx('${d.inHours} saat önce', '${d.inHours} h ago');
+  if (d.inDays < 2) return tx('${d.inHours} saat önce', '${d.inHours} h ago');
+  return tx('${d.inDays} gün önce', '${d.inDays} days ago');
 }
 
 List<String> get _dayNames => [
@@ -133,7 +178,9 @@ String hoursText(String from, String to) => from == to
 String two(int n) => '$n'.padLeft(2, '0');
 String clockText(int hour, int minute) => '${two(hour)}:${two(minute)}';
 
-String minutesText(int m) => m < 60
+String minutesText(int m) => m == 24 * 60
+    ? tx('1 gün', '1 day')
+    : m < 60
     ? tx('$m dakika', '$m min')
     : (m % 60 == 0
           ? tx('${m ~/ 60} saat', '${m ~/ 60} h')

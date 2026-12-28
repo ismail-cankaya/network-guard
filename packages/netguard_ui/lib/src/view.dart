@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'audit.dart';
-import 'check.dart';
 import 'controller.dart';
+import 'frame.dart';
 import 'link.dart';
 import 'managers.dart';
 import 'model.dart';
@@ -20,10 +20,28 @@ import 'texts.dart';
 import 'widgets.dart';
 import 'language.dart';
 
-/// Bir cihazın Güvenlik ağı sayfası. Kaydırma ve başlık uygulamanındır.
+/// Bir cihazın Güvenlik ağı sayfası. Kaydırma, başlık ve ilk sayfadaki cihaz çubuğu uygulamanındır.
 class GuardView extends StatefulWidget {
-  const GuardView({super.key, required this.controller, this.peers, this.onSetup, this.installer});
+  const GuardView({
+    super.key,
+    required this.controller,
+    this.peers,
+    this.onSetup,
+    this.installer,
+    this.name = '',
+    this.bar,
+    this.onRetry,
+  });
   final GuardController controller;
+
+  /// Cihazın adı; değişikliğin nereye gittiği bununla yazılır. Boşsa yazılmaz.
+  final String name;
+
+  /// Alt sayfaların üstünde duran, yönetilen cihazı gösteren çubuk.
+  final Widget? bar;
+
+  /// Bağlantı yokken yeniden denemek; yoksa yalnız durum yeniden sorulur.
+  final VoidCallback? onRetry;
 
   /// Verilirse kurallar öteki cihazlarla ortak olabilir.
   final GuardPeers? peers;
@@ -38,10 +56,15 @@ class GuardView extends StatefulWidget {
   State<GuardView> createState() => _GuardViewState();
 }
 
-class _GuardViewState extends State<GuardView> {
+/// Kuralların başlıkları.
+enum _Tab { home, sites, time, people, manage }
+
+class _GuardViewState extends State<GuardView> implements GuardUi {
+  _Tab _tab = _Tab.home;
   bool _busy = false;
   bool _keyReady = false;
 
+  @override
   GuardController get c => widget.controller;
 
   late final GuardShare? _share = widget.peers == null ? null : GuardShare(c, widget.peers!);
@@ -68,16 +91,40 @@ class _GuardViewState extends State<GuardView> {
     }
   }
 
-  Future<void> _run(Future<void> Function() f) async {
-    if (_busy) return;
+  @override
+  Future<bool> run(Future<void> Function() f, {String? done}) async {
+    if (_busy) return false;
     setState(() => _busy = true);
-    await guardTry(context, f);
-    if (mounted) setState(() => _busy = false);
+    var ok = false;
+    String? text;
+    try {
+      await f();
+      ok = true;
+      text = done;
+    } on GuardException catch (e) {
+      text = done != null && e.later ? '${tx('$done, bekliyor', '$done, waiting')}. ${e.message}' : e.message;
+    }
+    if (!mounted) return ok;
+    setState(() => _busy = false);
+    if (text != null) {
+      final messenger = ScaffoldMessenger.maybeOf(context)?..hideCurrentSnackBar();
+      messenger?.showSnackBar(SnackBar(content: Text(widget.name.isEmpty ? text : '${widget.name}: $text')));
+    }
+    return ok;
   }
 
-  Future<void> _unlock({bool password = false}) => _run(() => _open(c, password: password));
+  Future<void> _run(Future<void> Function() f) => run(f);
 
-  Future<void> _open(GuardController c, {bool password = false}) async {
+  @override
+  Future<bool> edit(List<GuardEdit> edits) => run(() => c.editAll(edits), done: editsText(c.list, edits));
+
+  @override
+  Future<void> page(BuildContext context, String title, Widget child) =>
+      pushGuardPage(context, title, child, bar: widget.bar);
+
+  Future<void> _unlock({bool password = false}) => _run(() => _openLock(c, password: password));
+
+  Future<void> _openLock(GuardController c, {bool password = false}) async {
     if (!password &&
         await c.unlockWithKey(
           title: tx('Güvenlik ağını aç', 'Unlock Network Guard'),
@@ -108,20 +155,23 @@ class _GuardViewState extends State<GuardView> {
         ? null
         : SetupCard(installer: widget.installer!, onDone: c.refresh);
     if (s == null) {
-      return [
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: c.error == null
-                ? const CircularProgressIndicator()
-                : Text(c.error!.message, textAlign: TextAlign.center),
-          ),
-        ),
-        if (c.error != null)
+      final e = c.error;
+      if (e == null) {
+        return const [
           Center(
-            child: FilledButton(onPressed: c.refresh, child: Text(tx('Yeniden dene', 'Try again'))),
+            child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
           ),
-        if (c.waiting) _waiting(false),
+        ];
+      }
+      return [
+        _Empty(
+          icon: Icons.power_settings_new,
+          title: tx('Cihaza ulaşılamıyor', 'Can\'t reach the device'),
+          body:
+              '${e.message}\n${tx('Kurallar cihaz bağlanınca görünür. Yaptığınız değişiklikler burada bekler, bağlanınca gider.', 'The rules appear when the device connects. Changes you made wait here and are sent then.')}',
+          action: FilledButton(onPressed: widget.onRetry ?? c.refresh, child: Text(tx('Yeniden dene', 'Try again'))),
+        ),
+        GuardPending(c),
       ];
     }
     return [
@@ -177,7 +227,7 @@ class _GuardViewState extends State<GuardView> {
             ),
           ],
         ),
-      if (c.waiting && !s.unlocked) _waiting(s.ready),
+      if (c.waiting && !s.unlocked) ...[_waiting(s.ready), GuardPending(c)],
       if (s.ready && (c.local || c.own) && s.health.problem != null) _problem(s.health.problem!),
       if (s.ready && (s.manager || c.local || c.own && !s.hasManager) && !s.unlocked)
         s.ownPassword && !s.parentPassword ? _noPassword() : _lock(s),
@@ -303,7 +353,7 @@ class _GuardViewState extends State<GuardView> {
       'Kim, ne zaman, neyi değiştirdi; site adı yazılmaz',
       'Who changed what and when; site names aren\'t recorded',
     ),
-    onTap: () => pushGuardPage(context, tx('Denetim günlüğü', 'Audit log'), AuditView(controller: c)),
+    onTap: () => page(context, tx('Denetim günlüğü', 'Audit log'), AuditView(controller: c)),
   );
 
   Widget _lock(GuardStatus s) {
@@ -343,6 +393,22 @@ class _GuardViewState extends State<GuardView> {
     );
   }
 
+  List<_Tab> _tabs(GuardStatus s) => [
+    _Tab.home,
+    _Tab.sites,
+    if (s.features.contains('passes') || s.features.contains('schedules')) _Tab.time,
+    if (s.features.contains('profiles')) _Tab.people,
+    _Tab.manage,
+  ];
+
+  static String _title(_Tab t) => switch (t) {
+    _Tab.home => tx('Özet', 'Summary'),
+    _Tab.sites => tx('Siteler', 'Sites'),
+    _Tab.time => tx('Zaman', 'Time'),
+    _Tab.people => tx('Kişiler', 'People'),
+    _Tab.manage => tx('Koruma ve yönetim', 'Protection and management'),
+  };
+
   List<Widget> _rules(BuildContext context, GuardStatus s) {
     final list = c.list;
     if (list == null) {
@@ -352,139 +418,317 @@ class _GuardViewState extends State<GuardView> {
         ),
       ];
     }
-    final d = c.delivery;
-    final scheme = Theme.of(context).colorScheme;
     return [
-      Group(
-        children: [
-          if (s.rulesLost)
-            GuardRow(
-              icon: Icons.warning_amber,
-              iconColor: scheme.error,
-              title: tx('Kurallar okunamadı', 'The rules couldn\'t be read'),
-              subtitle: tx(
-                'Cihazdaki kural dosyası bozulmuştu; kuralları yeniden ekleyin.',
-                'The rules file on the device was damaged; add the rules again.',
-              ),
-            ),
-          if (s.zoneChanged)
-            GuardRow(
-              icon: Icons.warning_amber,
-              iconColor: scheme.error,
-              title: tx('Cihazın saat dilimi değişti', 'The device\'s time zone changed'),
-              subtitle: tx(
-                'Saat kuralları eski dilimle sürüyor. Yeni dilime geçmek için bir saat kuralını değiştirin.',
-                'Hours rules keep using the old time zone. Change an hours rule to switch to the new one.',
-              ),
-            ),
-          if (c.rejected case final e?)
-            GuardRow(
-              icon: Icons.warning_amber,
-              iconColor: scheme.error,
-              title: tx('Bekleyen değişiklik yapılamadı', 'The waiting change couldn\'t be made'),
-              subtitle: e.message,
-            ),
-          Semantics(
-            liveRegion: true,
-            child: GuardRow(
-              icon: switch (d) {
-                GuardDelivery.pending => Icons.schedule,
-                GuardDelivery.sent => Icons.send_outlined,
-                GuardDelivery.applied => Icons.check_circle_outline,
-              },
-              iconColor: d == GuardDelivery.sent && c.health.problem != null ? scheme.error : null,
-              title: deliveryTitles[d]!,
-              subtitle: deliveryHint(d, c.health),
-              end: d == GuardDelivery.pending
-                  ? TextButton(onPressed: _busy ? null : () => _run(c.flush), child: Text(tx('Gönder', 'Send')))
-                  : null,
-            ),
-          ),
-        ],
-      ),
-      Group(
-        title: tx('İnternet', 'Internet'),
-        children: [
-          RadioGroup<GuardMode>(
-            groupValue: list.mode,
-            onChanged: (m) {
-              if (m != null && m != list.mode) _run(() => _setMode(m));
-            },
-            child: Column(
-              children: [
-                for (final m in GuardMode.values)
-                  if (m != GuardMode.allowlist || s.features.contains('allowlist'))
-                    RadioListTile<GuardMode>(value: m, title: Text(modeTitles[m]!), subtitle: Text(modeHints[m]!)),
-              ],
-            ),
-          ),
-        ],
-      ),
-      if (s.features.contains('passes')) PassesGroup(controller: c, onRun: _run),
-      SitesView(controller: c, onRun: _run),
-      if (s.features.contains('schedules')) SchedulesGroup(controller: c, onRun: _run),
-      if (s.features.contains('profiles')) ProfilesGroup(controller: c, onRun: _run),
-      if (s.features.contains('protect')) ProtectGroup(controller: c, onRun: _run),
-      if (_share case final h? when h.peers.others.isNotEmpty)
-        SharedGroup(share: h, unlock: (x) => _run(() => _open(x))),
-      Group(
-        children: [
-          if (s.features.contains('check'))
-            GuardRow(
-              icon: Icons.help_outline,
-              title: tx('Site neden kapalı?', 'Why is a site blocked?'),
-              subtitle: tx('Bir adresin şu anki durumu ve nedeni', 'Current state of an address and why'),
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (_) => CheckDialog(controller: c),
-              ),
-            ),
-          if (s.features.contains('log'))
-            GuardRow(
-              icon: Icons.history,
-              title: tx('Kapatılan siteler', 'Blocked visits'),
-              subtitle: tx('Son 24 saat; açılan siteler kaydedilmez', 'Last 24 hours; opened sites aren\'t recorded'),
-              onTap: () => pushGuardPage(context, tx('Kapatılan siteler', 'Blocked visits'), LogView(controller: c)),
-            ),
-          GuardRow(
-            icon: Icons.admin_panel_settings_outlined,
-            title: tx('Yönetici', 'Manager'),
-            subtitle: s.backup
-                ? tx('Bu cihaz yedek yönetici', 'This device is the backup manager')
-                : tx('Kuralları bu cihaz gönderiyor', 'This device sends the rules'),
-            onTap: () => pushGuardPage(context, tx('Yönetici', 'Manager'), ManagersView(controller: c)),
-          ),
-          if (s.audit) _auditRow(context),
-          if (c.own)
-            GuardRow(
-              icon: Icons.password,
-              title: tx('Ebeveyn parolasını değiştir', 'Change parent password'),
-              onTap: _busy ? null : _setPassword,
-            ),
-          if (_keyReady && !s.hasKey)
-            GuardRow(
-              icon: Icons.fingerprint,
-              title: tx('Parmak iziyle aç', 'Unlock with fingerprint'),
-              subtitle: tx(
-                'Bundan sonra parola yerine parmak izi ya da ekran kilidi',
-                'From now on, fingerprint or screen lock instead of the password',
-              ),
-              end: TextButton(onPressed: _busy ? null : () => _run(c.addKey), child: Text(tx('Kullan', 'Use'))),
-            ),
-        ],
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Text(
-          tx(
-            'Yeni kapatılan bir site, açık bir sekmede bir süre daha çalışabilir.',
-            'A newly blocked site may keep working for a while in an open tab.',
-          ),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted(context)),
-        ),
+      LayoutBuilder(
+        builder: (context, box) {
+          final tabs = _tabs(s);
+          final wide = box.maxWidth >= guardWide;
+          final tab = wide && tabs.contains(_tab) ? _tab : _Tab.home;
+          final (left, right) = _content(context, s, list, tab, wide ? (t) => setState(() => _tab = t) : _open);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (wide)
+                GuardTabs(
+                  titles: [for (final t in tabs) _title(t)],
+                  selected: tabs.indexOf(tab),
+                  onSelected: (i) => setState(() => _tab = tabs[i]),
+                ),
+              GuardColumns(left: left, right: right),
+              if (!wide)
+                GuardTiles([
+                  for (final t in tabs.skip(1))
+                    GuardTile(icon: _icon(t), title: _title(t), subtitle: _hint(s, list, t), onTap: () => _open(t)),
+                ]),
+            ],
+          );
+        },
       ),
     ];
   }
+
+  /// Telefonda başlığın kendi sayfası.
+  void _open(_Tab t) => page(
+    context,
+    _title(t),
+    ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        final s = c.status, list = c.list;
+        if (s == null || list == null) {
+          return Group(
+            children: [
+              GuardRow(
+                icon: Icons.lock_outline,
+                title: tx('Kurallar kapandı', 'The rules were closed'),
+                subtitle: tx('Geri dönüp yeniden açın.', 'Go back and unlock again.'),
+              ),
+            ],
+          );
+        }
+        final (left, right) = _content(context, s, list, t, (t) {
+          Navigator.of(context).pop();
+          _open(t);
+        });
+        return GuardColumns(left: left, right: right);
+      },
+    ),
+  );
+
+  static IconData _icon(_Tab t) => switch (t) {
+    _Tab.home => Icons.shield_outlined,
+    _Tab.sites => Icons.public,
+    _Tab.time => Icons.schedule,
+    _Tab.people => Icons.group_outlined,
+    _Tab.manage => Icons.tune,
+  };
+
+  String _hint(GuardStatus s, GuardList list, _Tab t) => switch (t) {
+    _Tab.home => '',
+    _Tab.sites => () {
+      final block = list.sites.where((s) => s.block).length, allow = list.sites.length - block;
+      return tx('$block yasaklı, $allow izinli', '$block blocked, $allow allowed');
+    }(),
+    _Tab.time =>
+      list.passes(DateTime.now()).isNotEmpty
+          ? tx('Süreli kural sürüyor', 'A timed rule is running')
+          : tx('${list.schedules.length} saat kuralı', '${list.schedules.length} hours rules'),
+    _Tab.people => tx('${list.profiles.length} kişiye özel kural', 'Separate rules for ${list.profiles.length}'),
+    _Tab.manage => tx('Önlemler, yönetici', 'Protection, manager'),
+  };
+
+  /// Başlığın içeriği; geniş yerde sol ve sağ sütun, dar yerde alt alta. [go] başka başlığı açar.
+  (List<Widget>, List<Widget>) _content(
+    BuildContext context,
+    GuardStatus s,
+    GuardList list,
+    _Tab t,
+    ValueChanged<_Tab> go,
+  ) {
+    final has = s.features.contains;
+    final warnings = _warnings(context, s);
+    final notice = [
+      if (t != _Tab.home && (warnings.isNotEmpty || c.delivery != GuardDelivery.applied))
+        Group(children: [...warnings, _delivery(context)]),
+    ];
+    return switch (t) {
+      _Tab.home => (
+        [
+          Group(children: [...warnings, _state(context, list), _delivery(context)]),
+          _quick(list, passes: has('passes')),
+          GuardPending(c),
+        ],
+        [if (has('log') || has('check')) LogSummary(ui: this)],
+      ),
+      _Tab.sites => (
+        [...notice, _modes(s, list)],
+        [
+          SitesView(ui: this),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+            child: Text(
+              tx(
+                'Yeni kapatılan bir site, açık bir sekmede bir süre daha çalışabilir.',
+                'A newly blocked site may keep working for a while in an open tab.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted(context)),
+            ),
+          ),
+        ],
+      ),
+      _Tab.time => (
+        [...notice, if (has('passes')) PassesGroup(ui: this)],
+        [if (has('schedules')) SchedulesGroup(ui: this)],
+      ),
+      _Tab.people => ([...notice, ProfilesGroup(ui: this, onEveryone: () => go(_Tab.sites))], const []),
+      _Tab.manage => (
+        [
+          ...notice,
+          if (has('protect')) ProtectGroup(ui: this),
+          if (_share case final h? when h.peers.others.isNotEmpty)
+            SharedGroup(share: h, unlock: (x) => _run(() => _openLock(x))),
+        ],
+        [_management(context, s)],
+      ),
+    };
+  }
+
+  /// Hangi kip, ne kadar kapalı.
+  Widget _state(BuildContext context, GuardList list) {
+    final text = Theme.of(context).textTheme;
+    final pass = list.passes(DateTime.now()).firstOrNull;
+    final blocked = list.sites.where((s) => s.block).length;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.onSecondaryContainer),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(modeTitles[list.mode]!, style: text.titleLarge),
+                  const SizedBox(height: 2),
+                  Text(
+                    pass != null
+                        ? tx('Süreli kural: ${passText(list, pass)}', 'Timed rule: ${passText(list, pass)}')
+                        : list.mode == GuardMode.list
+                        ? tx('$blocked site yasaklı', '$blocked sites blocked')
+                        : modeHints[list.mode]!,
+                    style: text.bodyMedium?.copyWith(color: muted(context)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _quick(GuardList list, {required bool passes}) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Row(
+      children: [
+        if (passes) ...[
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: _busy ? null : () => givePass(context, this),
+              icon: const Icon(Icons.schedule),
+              label: Text(tx('Süreli izin ver', 'Give a timed pass'), textAlign: TextAlign.center),
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: FilledButton.tonalIcon(
+            onPressed: _busy ? null : _block,
+            icon: const Icon(Icons.add),
+            label: Text(tx('Site yasakla', 'Block a site'), textAlign: TextAlign.center),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _block() async {
+    final added = await pickSites(context, block: true, taken: c.list!.sites);
+    if (added.isNotEmpty) await edit([for (final s in added) GuardEdit.site(s)]);
+  }
+
+  List<Widget> _warnings(BuildContext context, GuardStatus s) {
+    final danger = Theme.of(context).colorScheme.error;
+    return [
+      if (s.rulesLost)
+        GuardRow(
+          icon: Icons.warning_amber,
+          iconColor: danger,
+          title: tx('Kurallar okunamadı', 'The rules couldn\'t be read'),
+          subtitle: tx(
+            'Cihazdaki kural dosyası bozulmuştu; kuralları yeniden ekleyin.',
+            'The rules file on the device was damaged; add the rules again.',
+          ),
+        ),
+      if (s.zoneChanged)
+        GuardRow(
+          icon: Icons.warning_amber,
+          iconColor: danger,
+          title: tx('Cihazın saat dilimi değişti', 'The device\'s time zone changed'),
+          subtitle: tx(
+            'Saat kuralları eski dilimle sürüyor. Yeni dilime geçmek için bir saat kuralını değiştirin.',
+            'Hours rules keep using the old time zone. Change an hours rule to switch to the new one.',
+          ),
+        ),
+      if (c.rejected case final e?)
+        GuardRow(
+          icon: Icons.warning_amber,
+          iconColor: danger,
+          title: tx('Bekleyen değişiklik yapılamadı', 'The waiting change couldn\'t be made'),
+          subtitle: e.message,
+        ),
+    ];
+  }
+
+  /// Son değişikliğin nerede olduğu.
+  Widget _delivery(BuildContext context) {
+    final d = c.delivery;
+    return Semantics(
+      liveRegion: true,
+      child: GuardRow(
+        icon: switch (d) {
+          GuardDelivery.pending => Icons.schedule,
+          GuardDelivery.sent => Icons.send_outlined,
+          GuardDelivery.applied => Icons.check_circle_outline,
+        },
+        iconColor: d == GuardDelivery.sent && c.health.problem != null ? Theme.of(context).colorScheme.error : null,
+        title: deliveryTitles[d]!,
+        subtitle: deliveryHint(d, c.health),
+        end: d == GuardDelivery.pending
+            ? TextButton(onPressed: () => _run(c.flush), child: Text(tx('Gönder', 'Send')))
+            : null,
+      ),
+    );
+  }
+
+  Widget _modes(GuardStatus s, GuardList list) => Group(
+    title: tx('İnternet nasıl çalışsın?', 'How should the internet work?'),
+    children: [
+      RadioGroup<GuardMode>(
+        groupValue: list.mode,
+        onChanged: (m) {
+          if (m != null && m != list.mode) _setMode(m);
+        },
+        child: Column(
+          children: [
+            for (final m in GuardMode.values)
+              if (m != GuardMode.allowlist || s.features.contains('allowlist'))
+                RadioListTile<GuardMode>(value: m, title: Text(modeTitles[m]!), subtitle: Text(modeHints[m]!)),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _management(BuildContext context, GuardStatus s) => Group(
+    title: tx('Yönetim', 'Management'),
+    children: [
+      GuardRow(
+        icon: Icons.admin_panel_settings_outlined,
+        title: tx('Yönetici ve yedek', 'Manager and backup'),
+        subtitle: s.backup
+            ? tx('Bu cihaz yedek yönetici', 'This device is the backup manager')
+            : tx('Kuralları bu cihaz gönderiyor', 'This device sends the rules'),
+        onTap: () => page(context, tx('Yönetici ve yedek', 'Manager and backup'), ManagersView(controller: c)),
+      ),
+      if (s.audit) _auditRow(context),
+      if (c.own)
+        GuardRow(
+          icon: Icons.password,
+          title: tx('Ebeveyn parolasını değiştir', 'Change parent password'),
+          onTap: _setPassword,
+        ),
+      if (_keyReady && !s.hasKey)
+        GuardRow(
+          icon: Icons.fingerprint,
+          title: tx('Parmak iziyle aç', 'Unlock with fingerprint'),
+          subtitle: tx(
+            'Bundan sonra parola yerine parmak izi ya da ekran kilidi',
+            'From now on, fingerprint or screen lock instead of the password',
+          ),
+          end: TextButton(onPressed: () => _run(c.addKey), child: Text(tx('Kullan', 'Use'))),
+        ),
+    ],
+  );
 
   Future<void> _setMode(GuardMode m) async {
     if (m == GuardMode.closed &&
@@ -499,6 +743,43 @@ class _GuardViewState extends State<GuardView> {
         )) {
       return;
     }
-    await c.edit(GuardEdit.mode(m));
+    await edit([GuardEdit.mode(m)]);
+  }
+}
+
+/// Kuralların gösterilemediği durum.
+class _Empty extends StatelessWidget {
+  const _Empty({required this.icon, required this.title, required this.body, required this.action});
+  final IconData icon;
+  final String title, body;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+          child: Column(
+            children: [
+              Icon(icon, size: 36, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(height: 14),
+              Text(title, style: text.titleMedium, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(
+                body,
+                style: text.bodyMedium?.copyWith(color: muted(context)),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
+              action,
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

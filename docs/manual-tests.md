@@ -116,3 +116,13 @@ Bulutta sınanan: kapının iki dildeki hâli, ekranlar, Android derlemesi. **Wi
 - [ ] Android: uygulama açıkken ve kapandıktan sonra bellek ve pil; APK boyutu
 - [ ] Telefonu Uzaktan Kontrol'den yönetici yapma, uygulamanın yalnız durumu göstermesi; **Bırak** ve yeniden üstlenme
 - [ ] İngilizceye geçiş; seçim yeniden açınca kalıyor
+
+## 1.2 — Yeni ekranlar
+
+Sınanan: ekranlar, sahte bir cihaza ve gerçek motorun çekirdeğine karşı.
+
+- [ ] Telefonda ve bilgisayarda [tablodaki](screens-1.2.md) her satır yeni yerinde
+- [ ] Özel süre (ör. 2 saat 5 dakika) cihazda o kadar sürüyor, sonra eski kural dönüyor
+- [ ] Listede olmayan bir siteye süreli izin: süre bitince yeniden kapalı
+- [ ] Cihaz kapalıyken iki değişiklik, birinden vazgeçme; cihaz açılınca yalnız öteki gidiyor
+- [ ] Son 24 saatin grafiği cihazdaki kayıtla aynı
